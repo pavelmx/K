@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>Для тебя ✨</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#0d1117}
+body{position:fixed;inset:0;width:100%;-webkit-user-select:none;user-select:none;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#f3ead8;
+  transition:background-color 1.6s ease}
+body.paper{background:#FAF8F5}
+:root{--gold:#f5d28a;--serif:"New York","Iowan Old Style","Palatino Linotype",Georgia,serif}
+#bg{position:fixed;inset:0;background:
+  radial-gradient(120% 80% at 50% 0%,#1c2a44 0%,transparent 60%),
+  radial-gradient(100% 70% at 50% 110%,#2a1b33 0%,transparent 65%),#0d1117;
+  transition:opacity 1.6s ease}
+body.paper #bg{opacity:0}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity 1.6s ease}
+body.paper #fx{opacity:0}
+#app{position:fixed;inset:0;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top,0px) + 56px) 24px calc(env(safe-area-inset-bottom,0px) + 28px);
+  opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
+.screen.active{opacity:1;visibility:visible;transition:opacity .9s ease,visibility 0s}
+h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:.01em}
+.btn{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:16px 34px;font-size:17px;font-weight:600;
+  color:#3a2a10;background:linear-gradient(180deg,#ffe3a8,#f1b960);box-shadow:0 8px 28px rgba(245,190,100,.35),inset 0 1px 0 rgba(255,255,255,.6);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .4s ease;cursor:pointer}
+.btn:active{transform:scale(.96)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+
+/* ---------- Экран 1: ожидание ---------- */
+#timer{display:flex;gap:4px;align-items:flex-start;margin:6px 0 34px;max-width:100%}
+.tu{display:flex;flex-direction:column;align-items:center;min-width:0;width:clamp(56px,17vw,74px)}
+.tu b{font-family:var(--serif);font-weight:300;font-size:clamp(38px,11.5vw,54px);line-height:1;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 28px rgba(245,210,138,.45)}
+.tu small{margin-top:8px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;opacity:.5}
+.tsep{font-family:var(--serif);font-size:clamp(30px,9vw,42px);opacity:.35;line-height:1.1;animation:blink 2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.12}}
+#waitText{font-family:var(--serif);font-size:20px;line-height:1.5;text-align:center;max-width:320px;color:#ecdcb8;animation:pulse 3.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+#waitSub{margin-top:18px;font-size:13px;opacity:.45;text-align:center;min-height:18px}
+
+/* ---------- Экран 2: лёд ---------- */
+#s-ice{padding:0;touch-action:none}
+.warm{position:absolute;inset:0;background:
+  radial-gradient(70% 50% at 50% 45%,rgba(255,236,190,.9),transparent 70%),
+  linear-gradient(160deg,#ffcf8a 0%,#ff9a7a 45%,#c86b8c 100%)}
+#ice{position:absolute;inset:0;-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);
+  background:
+   radial-gradient(circle at 18% 14%,rgba(255,255,255,.45),transparent 38%),
+   radial-gradient(circle at 82% 78%,rgba(255,255,255,.38),transparent 42%),
+   repeating-conic-gradient(from 12deg at 50% 46%,rgba(255,255,255,.10) 0 5deg,rgba(255,255,255,0) 5deg 15deg),
+   repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 2px,transparent 2px 19px),
+   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+   linear-gradient(170deg,rgba(150,190,232,.86),rgba(104,148,206,.9));
+  --mx:50%;--my:50%;--r:0px;
+  -webkit-mask-image:radial-gradient(circle at var(--mx) var(--my),transparent 0,transparent var(--r),#000 calc(var(--r) + 46px));
+  mask-image:radial-gradient(circle at var(--mx) var(--my),transparent 0,transparent var(--r),#000 calc(var(--r) + 46px))}
+#rim{position:absolute;inset:0;pointer-events:none;opacity:0;--mx:50%;--my:50%;--r:0px;
+  background:radial-gradient(circle at var(--mx) var(--my),rgba(255,214,140,0) calc(var(--r) - 56px),rgba(255,214,140,.55) calc(var(--r) + 4px),rgba(255,214,140,0) calc(var(--r) + 56px))}
+#heartWrap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:150px;height:150px;pointer-events:none;transition:opacity .6s ease}
+#heartWrap svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 10px rgba(255,235,190,.95)) drop-shadow(0 0 26px rgba(255,200,120,.7));animation:beat 2.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+#iceHint{position:absolute;left:0;right:0;top:calc(44% + 108px);text-align:center;padding:0 40px;font-family:var(--serif);font-size:19px;
+  color:#fff;text-shadow:0 1px 3px rgba(30,60,110,.55),0 0 18px rgba(30,60,110,.45);pointer-events:none;transition:opacity .6s ease}
+#flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff,#ffe9b8 55%,#ffd28a);opacity:0;pointer-events:none;transition:opacity .5s ease}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translate(-50%,-220%);z-index:50;
+  max-width:88%;padding:13px 22px;border-radius:18px;font-size:15px;text-align:center;color:#fff;
+  background:rgba(40,28,40,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);
+  transition:transform .6s cubic-bezier(.2,1,.3,1);pointer-events:none}
+#toast.show{transform:translate(-50%,0)}
+
+/* ---------- Экран 3: кубик ---------- */
+#diceTitle{font-size:clamp(22px,6.4vw,28px);line-height:1.35;text-align:center;max-width:340px;margin-bottom:56px}
+#scene{position:relative;width:120px;height:120px;perspective:620px;margin-bottom:64px;cursor:pointer}
+#cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(-24deg) rotateY(32deg)}
+.face{position:absolute;inset:0;border-radius:20px;background:linear-gradient(145deg,#fffaf0,#efe0c0);
+  box-shadow:inset 0 0 18px rgba(160,110,40,.25);backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:20px;gap:2px}
+.face i{width:19px;height:19px;border-radius:50%;place-self:center;background:radial-gradient(circle at 35% 30%,#6b4a22,#2c1d0a)}
+.face.f1{transform:rotateY(0) translateZ(60px)}
+.face.f2{transform:rotateY(90deg) translateZ(60px)}
+.face.f3{transform:rotateX(90deg) translateZ(60px)}
+.face.f4{transform:rotateX(-90deg) translateZ(60px)}
+.face.f5{transform:rotateY(-90deg) translateZ(60px)}
+.face.f6{transform:rotateY(180deg) translateZ(60px)}
+#scene.gold .face{background:linear-gradient(145deg,#fff3cf,#ffd77a);box-shadow:inset 0 0 18px rgba(200,140,30,.35),0 0 40px rgba(255,205,110,.9)}
+#scene.gold{filter:drop-shadow(0 0 28px rgba(255,200,100,.85))}
+#diceMsg{min-height:52px;max-width:320px;text-align:center;font-family:var(--serif);font-size:18px;line-height:1.45;color:#ecdcb8;
+  margin-bottom:22px;transition:opacity .5s ease}
+
+/* ---------- Экран 4: конверт ---------- */
+#s-env{perspective:1100px}
+#envWrap{position:relative;width:min(78vw,330px);aspect-ratio:3/2;transform-style:preserve-3d;
+  transition:transform 2.2s cubic-bezier(.65,0,.25,1);cursor:pointer;animation:floaty 4s ease-in-out infinite}
+@keyframes floaty{0%,100%{translate:0 -4px}50%{translate:0 6px}}
+#envWrap.open{animation:none;transform:scale(9)}
+#env{position:absolute;inset:0;transform-style:preserve-3d;filter:drop-shadow(0 22px 34px rgba(0,0,0,.55))}
+#env .back{position:absolute;inset:0;border-radius:8px;background:linear-gradient(160deg,#f3e3c3,#dcc59a)}
+#env .paperIn{position:absolute;left:7%;right:7%;top:8%;height:80%;border-radius:4px;background:#FAF8F5;
+  transition:transform 1s ease .5s;box-shadow:0 1px 6px rgba(0,0,0,.15)}
+#envWrap.open .paperIn{transform:translateY(-10%)}
+#env .front{position:absolute;inset:0;border-radius:8px;background:linear-gradient(to top,#efdcb4 0%,#e6cf9f 100%);
+  clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%)}
+#env .flap{position:absolute;left:0;right:0;top:0;height:54%;transform-origin:top center;transform-style:preserve-3d;
+  transition:transform 1.1s cubic-bezier(.5,0,.2,1)}
+#env .flap::before,#env .flap::after{content:"";position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  clip-path:polygon(0 0,100% 0,50% 100%)}
+#env .flap::before{background:linear-gradient(180deg,#f6e8c8,#e2cc9d)}
+#env .flap::after{background:linear-gradient(0deg,#d9c291,#c9b080);transform:rotateX(180deg)}
+#envWrap.open .flap{transform:rotateX(180deg)}
+#seal{position:absolute;left:50%;top:54%;width:17%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:5;
+  filter:drop-shadow(0 3px 5px rgba(60,0,0,.5));transition:opacity .6s ease,transform .6s ease}
+#seal svg{width:100%;height:100%}
+#envWrap.open #seal{opacity:0;transform:translate(-50%,-50%) scale(.4)}
+#envHint{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);font-family:var(--serif);font-size:18px;color:#ecdcb8;
+  animation:pulse 3s ease-in-out infinite;transition:opacity .5s ease}
+#s-env.opening #envHint{opacity:0;animation:none}
+
+
+/* ---------- Экран 5: письмо ---------- */
+#s-letter{justify-content:flex-start;color:#2C2A29;padding-top:calc(env(safe-area-inset-top,0px) + 64px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#s-letter h2{font-size:clamp(30px,9vw,38px);margin-bottom:28px;text-align:center;color:#2C2A29}
+#paras{width:100%;max-width:420px}
+#paras p{font-family:var(--serif);font-size:clamp(18px,5vw,20px);line-height:1.7;margin-bottom:22px;opacity:0;transform:translateY(16px);
+  transition:opacity 1.1s ease,transform 1.1s cubic-bezier(.2,.8,.2,1)}
+#paras p.in{opacity:1;transform:none}
+#paras p.sign{text-align:right;font-style:italic;color:#7a6a55}
+#spacer{height:110px;flex:none}
+#next{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);text-align:center;font-size:14px;color:#8a7a62;
+  letter-spacing:.04em;animation:pulse 2.4s ease-in-out infinite;transition:opacity .5s ease;pointer-events:none}
+#reply{width:100%;max-width:420px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 40px);display:none;flex-direction:column;align-items:center;gap:12px;
+  opacity:0;transform:translateY(16px);transition:opacity 1s ease,transform 1s ease}
+#reply.show{opacity:1;transform:none}
+#reply h3{font-family:var(--serif);font-weight:400;font-size:21px;margin-bottom:6px;color:#2C2A29}
+.chip{width:100%;appearance:none;-webkit-appearance:none;border:1px solid rgba(160,120,60,.35);border-radius:16px;padding:15px 18px;font-size:16px;
+  color:#2C2A29;background:#fff;box-shadow:0 4px 14px rgba(120,90,40,.1);transition:transform .25s cubic-bezier(.2,.8,.2,1),background .3s ease}
+.chip:active{transform:scale(.97);background:#f6ecd8}
+.chip.ghost{background:transparent;border-style:dashed}
+#again{margin-top:8px;background:none;border:0;font-size:14px;color:#8a7a62;text-decoration:underline;padding:8px}
+#sent{font-size:14px;color:#7a6a55;min-height:20px;text-align:center}
+.spark{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:40;
+  background:radial-gradient(circle,#fff,#ffd88a 60%,transparent 70%);box-shadow:0 0 10px #ffd88a}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="fx"></canvas>
+<div id="toast"></div>
+
+<div id="app">
+  <!-- 1. Ожидание -->
+  <section class="screen" id="s-wait">
+    <div id="timer">
+      <div class="tu"><b id="t-d">00</b><small>дней</small></div><span class="tsep">:</span>
+      <div class="tu"><b id="t-h">00</b><small>часов</small></div><span class="tsep">:</span>
+      <div class="tu"><b id="t-m">00</b><small>минут</small></div><span class="tsep">:</span>
+      <div class="tu"><b id="t-s">00</b><small>секунд</small></div>
+    </div>
+    <div id="waitText">Тсс, ещё рано...<br>Магия откроется в 00:00 ✨</div>
+    <div id="waitSub"></div>
+  </section>
+
+  <!-- 2. Лёд -->
+  <section class="screen" id="s-ice">
+    <div class="warm"></div>
+    <div id="rim"></div>
+    <div id="ice"></div>
+    <div id="heartWrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21C5 15.5 2 12 2 8.5 2 5.5 4.3 3.5 7 3.5c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.700 0 5 2 5 5C22 12 19 15.500 12 21z"/>
+      </svg>
+    </div>
+    <div id="iceHint">Зажми и держи пальцем,<br>чтобы растопить лёд</div>
+    <div id="flash"></div>
+  </section>
+
+  <!-- 3. Кубик -->
+  <section class="screen" id="s-dice">
+    <h2 id="diceTitle">Проверим твою удачу?<br>Выбей 6, чтобы открыть конверт 🎲</h2>
+    <div id="scene"><div id="tilt" style="position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(-20deg) rotateY(26deg)"><div id="cube"></div></div></div>
+    <div id="diceMsg"></div>
+    <button class="btn" id="rollBtn">Бросить кубик</button>
+  </section>
+
+  <!-- 4. Конверт -->
+  <section class="screen" id="s-env">
+    <div id="envWrap">
+      <div id="env">
+        <div class="back"></div>
+        <div class="paperIn"></div>
+        <div class="front"></div>
+        <div class="flap"></div>
+        <div id="seal">
+          <svg viewBox="0 0 40 40"><defs><radialGradient id="sg" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#e5544f"/><stop offset="1" stop-color="#8e1f26"/></radialGradient></defs>
+            <circle cx="20" cy="20" r="18" fill="url(#sg)"/><circle cx="20" cy="20" r="14" fill="none" stroke="rgba(255,200,190,.35)" stroke-width="1"/>
+            <path transform="translate(8 8) scale(1)" fill="#ffd9d2" d="M12 19.500C6.500 15.200 4 12.300 4 9.500 4 7.200 5.800 5.700 7.800 5.700c1.600 0 3 .9 4.200 2.400 1.200-1.500 2.600-2.400 4.200-2.400 2 0 3.800 1.500 3.800 3.800 0 2.800-2.500 5.700-8 10z"/></svg>
+        </div>
+      </div>
+    </div>
+    <div id="envHint">Нажми, чтобы открыть</div>
+  </section>
+
+  <!-- 5. Письмо -->
+  <section class="screen" id="s-letter">
+    <h2 id="letterTitle">Для тебя ✨</h2>
+    <div id="paras"></div>
+    <div id="reply">
+      <h3>Ответить мне?</h3>
+      <button class="chip" data-i="0">Я тоже очень рада ❤️</button>
+      <button class="chip" data-i="1">Это так мило, спасибо 🥺</button>
+      <button class="chip ghost" data-i="2">Написать свой ответ ✍️</button>
+      <div id="sent"></div>
+      <button id="again">Пройти заново ↺</button>
+    </div>
+    <div id="spacer"></div>
+    <div id="next">Коснись экрана, чтобы продолжить ↓</div>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ============ НАСТРОЙКИ (правь здесь) ============ */
+const OPEN_AT      = '2027-01-01T00:00:00+03:00'; // Минск, абсолютное время
+const TG_USERNAME  = 'YOUR_USERNAME';             // твой ник без @
+const BOT_TOKEN    = 'BOT_TOKEN';                 // токен от @BotFather
+const CHAT_ID      = 'YOUR_CHAT_ID';              // твой числовой chat_id
+const TEST_KEY     = 'carolina-test';             // ?test=carolina-test&screen=1..5
+const SOUND_ON     = false;                       // звук (заготовка), включим позже
+const HOLD_MS      = 3500;
+
+const LETTER_TITLES = ['Для тебя ✨', 'Каролина, это тебе ✨', 'С Новым годом, Каролина ✨'];
+const LETTER = [
+  'Каролина, с Новым годом! Мне хотелось начать этот год с тёплых слов для тебя, потому что ты именно тот человек, рядом с которым становится светлее.',
+  'Ты удивительно умная и тонкая. С тобой интересно говорить обо всём на свете, и я каждый раз ловлю себя на мысли, как мне повезло, что мы познакомились.',
+  'Самое ценное, что я вижу в тебе, — твои ценности. Они так похожи на мои, что иногда кажется, будто мы смотрим на мир одними глазами.',
+  'Пусть новый год будет добрым к тебе: с тихими радостями, смелыми планами и людьми, которые рядом по-настоящему. Ты прекрасна, и пусть ты это чаще чувствуешь.'
+];
+const SIGNS = ['С теплом ❤️', 'Твой друг и поклонник твоего ума ✨', 'Обнимаю тебя в этом новом году 🤍'];
+const TOASTS = ['Ой, снова замерзло! Погрей ещё чуть-чуть ❄️', 'Почти растаяло, не отпускай ✨', 'Ещё пару секунд тепла...'];
+const DICE_PLAN = [3, 5, 6];
+const DICE_MSG = [
+  ['Мимо! Кажется, нужно размяться. Бросай ещё', 'Не повезло... но это только разминка. Ещё раз!'],
+  ['Ого, почти! Ещё чуть-чуть удачи...', 'Совсем рядом! Попробуй ещё разок'],
+  ['6 из 6! Видимо, при встрече с тобой мне повезло точно так же ✨']
+];
+const REPLIES = ['Я тоже очень рада ❤️', 'Это так мило, спасибо 🥺'];
+
+/* ============ УТИЛИТЫ ============ */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const pad = n => String(n).padStart(2, '0');
+const params = new URLSearchParams(location.search);
+const TEST = params.get('test') === TEST_KEY;
+
+/* ============ Telegram (безопасная обёртка) ============ */
+const tg = (window.Telegram && window.Telegram.WebApp) || null;
+const safe = fn => { try { return fn(); } catch (e) { return undefined; } };
+const H = {
+  impact: s => safe(() => tg.HapticFeedback.impactOccurred(s)),
+  notify: t => safe(() => tg.HapticFeedback.notificationOccurred(t)),
+  select: () => safe(() => tg.HapticFeedback.selectionChanged())
+};
+function setChrome(color) {
+  safe(() => tg.setHeaderColor(color));
+  safe(() => tg.setBackgroundColor(color));
+  safe(() => tg.setBottomBarColor(color));
+}
+safe(() => { tg.ready(); tg.expand(); tg.disableVerticalSwipes(); });
+setChrome('#0d1117');
+
+/* ============ Абсолютное время (по заголовку Date сервера) ============ */
+const Clock = (() => {
+  let base = null; // {server, perf}
+  const isHttp = /^https?:$/.test(location.protocol);
+  async function sync() {
+    if (!isHttp) { base = { server: Date.now(), perf: performance.now() }; return true; }
+    try {
+      const t0 = performance.now();
+      const r = await fetch(location.pathname + '?_=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+      const d = r.headers.get('Date');
+      const t1 = performance.now();
+      if (!d) throw 0;
+      const s = new Date(d).getTime();
+      if (isNaN(s)) throw 0;
+      base = { server: s + (t1 - t0) / 2, perf: t1 };
+      return true;
+    } catch (e) { return false; }
+  }
+  const now = () => base ? base.server + (performance.now() - base.perf) : null;
+  return { sync, now, ready: () => !!base };
+})();
+
+/* ============ Фон: светлячки и снежинки ============ */
+const FX = (() => {
+  const cv = $('#fx'), ctx = cv.getContext('2d');
+  let W = 0, H_ = 0, dpr = 1, parts = [], sparks = [];
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H_ = innerHeight;
+    cv.width = W * dpr; cv.height = H_ * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function mk() {
+    const gold = Math.random() < .6;
+    return { x: Math.random() * W, y: Math.random() * H_, r: 1 + Math.random() * 2.6,
+      vx: (Math.random() - .5) * .18, vy: gold ? (Math.random() - .5) * .2 : .15 + Math.random() * .3,
+      ph: Math.random() * 6.28, sp: .4 + Math.random() * .9, c: gold ? '255,214,140' : '170,210,255' };
+  }
+  function init() { resize(); parts = Array.from({ length: 46 }, mk); }
+  function burst(x, y, n = 14) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, v = 1 + Math.random() * 3;
+      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .6, life: 1, r: 1.5 + Math.random() * 2 });
+    }
+  }
+  let last = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.body.classList.contains('paper') && !sparks.length) { ctx.clearRect(0, 0, W, H_); return; }
+    const dt = Math.min((t - last) / 16.7 || 1, 3); last = t;
+    ctx.clearRect(0, 0, W, H_);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of parts) {
+      p.x += (p.vx + Math.sin(t / 2000 * p.sp + p.ph) * .12) * dt;
+      p.y += p.vy * dt;
+      if (p.y > H_ + 10) { p.y = -10; p.x = Math.random() * W; }
+      if (p.y < -10) p.y = H_ + 10;
+      if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10;
+      const a = .35 + .35 * Math.sin(t / 900 * p.sp + p.ph);
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
+      g.addColorStop(0, `rgba(${p.c},${a})`); g.addColorStop(1, `rgba(${p.c},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5, 0, 6.28); ctx.fill();
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += .05 * dt; s.life -= .02 * dt;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 4);
+      g.addColorStop(0, `rgba(255,236,190,${s.life})`); g.addColorStop(1, 'rgba(255,200,110,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 4, 0, 6.28); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  addEventListener('resize', resize);
+  init(); requestAnimationFrame(frame);
+  return { burst };
+})();
+
+/* ============ Звук (заготовка, выключено) ============ */
+const Sound = {
+  play() { if (!SOUND_ON) return; /* позже: клик кубика, колокольчик, треск льда */ }
+};
+
+/* ============ Экраны ============ */
+const screens = { 1: '#s-wait', 2: '#s-ice', 3: '#s-dice', 4: '#s-env', 5: '#s-letter' };
+let current = 0;
+function show(n) {
+  current = n;
+  for (const k in screens) $(screens[k]).classList.toggle('active', +k === n);
+  if (n < 5) { document.body.classList.remove('paper'); setChrome('#0d1117'); }
+  else { document.body.classList.add('paper'); setChrome('#FAF8F5'); }
+  if (n === 2) Ice.reset();
+  if (n === 3) Dice.reset();
+  if (n === 4) Env.reset();
+  if (n === 5) Letter.reset();
+  if (!TEST && n >= 2 && n <= 4) safe(() => localStorage.setItem('k_stage', String(n)));
+}
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ============ Экран 1: ожидание ============ */
+const Wait = (() => {
+  const target = new Date(OPEN_AT).getTime();
+  let timer = null;
+  function sub(left) {
+    const d = left / 864e5;
+    if (d > 3) return 'Ещё немного, и начнётся что-то особенное';
+    if (d > 1) return 'Осталось всего пару дней';
+    if (d > 0.25) return 'Уже совсем скоро ✨';
+    if (left > 36e5) return 'Последние часы ожидания';
+    return 'Ещё чуть-чуть...';
+  }
+  function tick() {
+    const n = Clock.now();
+    if (n === null) { $('#waitSub').textContent = 'Нужен интернет, чтобы свериться с часами ✨'; return; }
+    const left = target - n;
+    if (left <= 0) { clearInterval(timer); next(); return; }
+    const s = Math.ceil(left / 1000);
+    $('#t-d').textContent = pad(Math.floor(s / 86400));
+    $('#t-h').textContent = pad(Math.floor(s % 86400 / 3600));
+    $('#t-m').textContent = pad(Math.floor(s % 3600 / 60));
+    $('#t-s').textContent = pad(s % 60);
+    $('#waitSub').textContent = sub(left);
+  }
+  function next() { show(2); }
+  function start() {
+    show(1); tick();
+    timer = setInterval(() => {
+      if (!Clock.ready()) Clock.sync().then(tick);
+      tick();
+    }, 500);
+  }
+  $('#s-wait').addEventListener('pointerdown', e => {
+    FX.burst(e.clientX, e.clientY, 16); H.impact('light'); Sound.play('tap');
+  });
+  return { start };
+})();
+
+/* ============ Экран 2: лёд ============ */
+const Ice = (() => {
+  const el = $('#ice'), rim = $('#rim'), heart = $('#heartWrap'), hint = $('#iceHint'), flash = $('#flash');
+  let progress = 0, holding = false, raf = 0, lastT = 0, hapT = 0, done = false, ox = 50, oy = 50, lastToast = '';
+  const maxR = () => Math.hypot(innerWidth, innerHeight) * 0.78;
+  function paint() {
+    const r = progress * maxR();
+    for (const n of [el, rim]) {
+      n.style.setProperty('--r', r + 'px');
+      n.style.setProperty('--mx', ox + 'px');
+      n.style.setProperty('--my', oy + 'px');
+    }
+    rim.style.opacity = progress > 0 && progress < 1 ? 1 : 0;
+    heart.style.opacity = hint.style.opacity = Math.max(0, 1 - progress * 2.2);
+  }
+  function loop(t) {
+    if (done) return;
+    const dt = t - lastT; lastT = t;
+    if (holding) {
+      progress = Math.min(1, progress + dt / HOLD_MS);
+      hapT += dt;
+      if (hapT >= 180) { hapT = 0; H.impact('light'); Sound.play('crack'); }
+      if (progress >= 1) { paint(); finish(); return; }
+    } else if (progress > 0) {
+      progress = Math.max(0, progress - dt / 1400);
+    }
+    paint();
+    if (holding || progress > 0) raf = requestAnimationFrame(loop); else raf = 0;
+  }
+  function kick() { if (!raf && !done) { lastT = performance.now(); raf = requestAnimationFrame(loop); } }
+  function down(e) {
+    if (done) return;
+    if (e.cancelable) e.preventDefault();
+    const p = e.touches ? e.touches[0] : e;
+    if (progress < 0.02) { ox = p.clientX; oy = p.clientY; }
+    holding = true; hapT = 180; kick();
+  }
+  function up() {
+    if (!holding || done) return;
+    holding = false;
+    if (progress > 0.02 && progress < 1) {
+      H.notify('warning');
+      let t; do { t = pick(TOASTS); } while (t === lastToast && TOASTS.length > 1);
+      lastToast = t; toast(t);
+    }
+    kick();
+  }
+  async function finish() {
+    done = true; holding = false;
+    H.notify('success'); Sound.play('chime');
+    flash.style.opacity = 1;
+    FX.burst(innerWidth / 2, innerHeight * .45, 40);
+    await sleep(700);
+    show(3);
+    await sleep(900);
+    flash.style.opacity = 0;
+  }
+  function reset() {
+    done = false; holding = false; progress = 0; ox = innerWidth / 2; oy = innerHeight * .44;
+    cancelAnimationFrame(raf); raf = 0; flash.style.opacity = 0; paint();
+  }
+  const s = $('#s-ice');
+  s.addEventListener('touchstart', down, { passive: false });
+  s.addEventListener('touchend', up); s.addEventListener('touchcancel', up);
+  s.addEventListener('mousedown', down);
+  addEventListener('mouseup', up);
+  s.addEventListener('contextmenu', e => e.preventDefault());
+  return { reset };
+})();
+
+/* ============ Экран 3: кубик ============ */
+const Dice = (() => {
+  const cube = $('#cube'), scene = $('#scene'), msg = $('#diceMsg'), btn = $('#rollBtn');
+  const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  const ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] }; // [rx, ry]
+  let rx = 0, ry = 0, step = 0, busy = false;
+  (function build() {
+    for (let f = 1; f <= 6; f++) {
+      const d = document.createElement('div');
+      d.className = 'face f' + f;
+      for (let c = 1; c <= 9; c++) {
+        if (PIPS[f].includes(c)) { const i = document.createElement('i'); i.style.gridArea = Math.ceil(c / 3) + '/' + ((c - 1) % 3 + 1); d.appendChild(i); }
+      }
+      cube.appendChild(d);
+    }
+    cube.style.transform = 'none';
+  })();
+  function spin(face) {
+    const [tx, ty] = ROT[face];
+    const nx = Math.ceil((rx - tx) / 360) * 360 + tx + 720;
+    const ny = Math.ceil((ry - ty) / 360) * 360 + ty + 1080;
+    rx = nx; ry = ny;
+    cube.style.transition = 'transform 1.15s cubic-bezier(.2,.7,.2,1)';
+    cube.style.transform = `rotateX(${nx}deg) rotateY(${ny}deg)`;
+  }
+  async function roll() {
+    if (busy || step >= DICE_PLAN.length) return;
+    busy = true; btn.disabled = true;
+    msg.style.opacity = 0;
+    const face = DICE_PLAN[step];
+    spin(face); Sound.play('roll');
+    for (let i = 0; i < 7; i++) { H.impact('light'); await sleep(150); }
+    await sleep(120);
+    const last = step === DICE_PLAN.length - 1;
+    if (last) { H.notify('success'); scene.classList.add('gold'); FX.burst(innerWidth / 2, innerHeight * .4, 36); Sound.play('chime'); }
+    else H.impact('medium');
+    msg.textContent = pick(DICE_MSG[step]); msg.style.opacity = 1;
+    step++;
+    if (last) { await sleep(1500); show(4); }
+    else { btn.disabled = false; busy = false; }
+  }
+  function reset() {
+    step = 0; busy = false; btn.disabled = false;
+    scene.classList.remove('gold'); msg.textContent = ''; msg.style.opacity = 1;
+    cube.style.transition = 'none'; rx = ry = 0; cube.style.transform = 'rotateX(0deg) rotateY(0deg)';
+  }
+  btn.addEventListener('click', roll);
+  scene.addEventListener('click', roll);
+  return { reset };
+})();
+
+/* ============ Экран 4: конверт ============ */
+const Env = (() => {
+  const wrap = $('#envWrap'), scr = $('#s-env');
+  let opened = false;
+  async function open() {
+    if (opened) return; opened = true;
+    H.impact('medium'); Sound.play('paper');
+    scr.classList.add('opening');
+    wrap.classList.add('open');
+    await sleep(900);
+    document.body.classList.add('paper'); setChrome('#FAF8F5');
+    await sleep(1500);
+    show(5);
+  }
+  function reset() {
+    opened = false; scr.classList.remove('opening'); wrap.classList.remove('open');
+  }
+  wrap.addEventListener('click', open);
+  return { reset };
+})();
+
+/* ============ Экран 5: письмо ============ */
+const Letter = (() => {
+  const box = $('#paras'), nextEl = $('#next'), reply = $('#reply'), scr = $('#s-letter'), sent = $('#sent');
+  let idx = 0, items = [], busy = false;
+  function reset() {
+    idx = 0; busy = false; box.innerHTML = ''; sent.textContent = '';
+    reply.classList.remove('show'); reply.style.display = 'none'; nextEl.style.opacity = 1; scr.scrollTop = 0;
+    $('#letterTitle').textContent = pick(LETTER_TITLES);
+    items = LETTER.concat([pick(SIGNS)]);
+    revealNext(true);
+  }
+  function revealNext(first) {
+    if (idx >= items.length) return;
+    const p = document.createElement('p');
+    p.textContent = items[idx];
+    if (idx === items.length - 1) p.className = 'sign';
+    box.appendChild(p);
+    idx++;
+    if (!first) H.select();
+    requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('in')));
+    setTimeout(() => scr.scrollTo({ top: scr.scrollHeight, behavior: 'smooth' }), 120);
+    if (idx >= items.length) {
+      nextEl.style.opacity = 0;
+      setTimeout(() => {
+        reply.style.display = 'flex';
+        requestAnimationFrame(() => requestAnimationFrame(() => reply.classList.add('show')));
+        setTimeout(() => scr.scrollTo({ top: scr.scrollHeight, behavior: 'smooth' }), 400);
+      }, 1100);
+    }
+  }
+  function tap(e) {
+    if (e.target.closest('#reply')) return;
+    revealNext(false);
+  }
+  async function send(text) {
+    if (!BOT_TOKEN || BOT_TOKEN === 'BOT_TOKEN') return false;
+    try {
+      const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: CHAT_ID, text: 'Ответ на поздравление: ' + text })
+      });
+      const j = await r.json();
+      return !!j.ok;
+    } catch (e) { return false; }
+  }
+  function openChat(text) {
+    const url = 'https://t.me/' + TG_USERNAME + (text ? '?text=' + encodeURIComponent(text) : '');
+    if (tg && tg.openTelegramLink) safe(() => tg.openTelegramLink(url)); else window.open(url, '_blank');
+  }
+  async function onChip(e) {
+    const b = e.target.closest('.chip'); if (!b || busy) return;
+    const i = +b.dataset.i;
+    H.notify('success'); FX.burst(innerWidth / 2, innerHeight * .7, 24);
+    if (i === 2) { await sleep(500); openChat(''); return; }
+    busy = true; sent.textContent = 'Отправляю...';
+    const ok = await send(REPLIES[i]);
+    if (ok) { sent.textContent = 'Отправлено ✨ Спасибо тебе!'; }
+    else {
+      sent.textContent = 'Открываю чат...';
+      safe(() => navigator.clipboard.writeText(REPLIES[i]));
+      await sleep(600); openChat(REPLIES[i]);
+    }
+    busy = false;
+  }
+  scr.addEventListener('click', tap);
+  reply.addEventListener('click', onChip);
+  $('#again').addEventListener('click', () => { H.impact('light'); show(2); });
+  return { reset };
+})();
+
+/* ============ Старт ============ */
+(async function main() {
+  const sc = parseInt(params.get('screen'), 10);
+  if (TEST && sc >= 1 && sc <= 5) { await Clock.sync(); if (sc === 1) Wait.start(); else show(sc); if (sc === 5) document.body.classList.add('paper'); return; }
+  if (TEST) { show(2); return; }
+  await Clock.sync();
+  if (Clock.ready() && Clock.now() >= new Date(OPEN_AT).getTime()) show(2); else Wait.start();
+})();
+</script>
+</body>
+</html>
+
+
