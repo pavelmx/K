@@ -35,6 +35,7 @@ const Letter = (() => {
     box.querySelectorAll('p.in:not(.read)').forEach(o => o.classList.add('read'));
     const p = mkPara(items[idx], last, idx === 0);
     box.appendChild(p); idx++;
+    Sound.play('para');
     if (!first) H.select();
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('in')));
     later(() => follow(p), 120);

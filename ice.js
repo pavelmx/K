@@ -229,6 +229,7 @@ const Ice = (() => {
   /* ----- повторное замерзание: рост ледяных дендритов (source-over) ----- */
   const STEP = 6;
   function startRefreeze(t) {
+    Sound.play('freeze', REFREEZE_MS / 1000);
     refreezing = true; growStart = t; growFrac = 0; holeT = t; holeR = progress * maxR(); p0 = progress;
     branches = []; fc.clearRect(0, 0, W, Hh);
     const n = 25 + (Math.random() * 6 | 0); // 25–30 основных ветвей
@@ -340,12 +341,13 @@ const Ice = (() => {
     } else if (holding) {
       progress = Math.min(1, progress + dt / HOLD_MS); holeR = progress * maxR();
       hapT += dt;
-      if (hapT >= 180) { hapT = 0; H.impact('light'); Sound.play('crack'); }
+      if (hapT >= 180) { hapT = 0; H.impact('light'); Sound.play('crack', progress); }
       dropT -= dt; if (dropT <= 0) { dropT = 160 + Math.random() * 300; spawnDrop(t); }
       stepDrops(dt); stepSteam(dt);
       if (progress >= 1) { paint(t); finish(); return; }
     } else if (drops.length || steam.length) { stepDrops(dt); stepSteam(dt); }
     paint(t);
+    Sound.melt(progress, holding);
     raf = (freezing || holding || refreezing || progress > 0 || drops.length || steam.length) ? requestAnimationFrame(loop) : 0;
   }
   function kick() { if (!raf && !done) { lastT = performance.now(); raf = requestAnimationFrame(loop); } }
@@ -369,7 +371,7 @@ const Ice = (() => {
   }
   async function finish() {
     done = true; holding = false;
-    H.notify('success'); Sound.play('chime');
+    H.notify('success'); Sound.play('melt');
     flash.style.opacity = 1;
     FX.burst(innerWidth / 2, innerHeight * .45, 40);
     await sleep(700);
@@ -394,6 +396,7 @@ const Ice = (() => {
       paint(1000); return;
     }
     freeze = 0; freezing = true; freezeStart = performance.now(); startIntro(); paint(freezeStart);
+    Sound.play('freeze', FREEZE_MS / 1000);
     lastT = freezeStart; raf = requestAnimationFrame(loop);
   }
   scr.addEventListener('touchstart', down, { passive: false });

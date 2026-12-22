@@ -293,5 +293,16 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 #again{margin-top:10px;background:none;border:0;font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.06em;color:var(--soft);text-decoration:underline;text-underline-offset:4px;padding:8px}
 #sent{font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.04em;color:var(--soft);min-height:20px;text-align:center}
 body.notrans *,body.notrans *::before,body.notrans *::after{transition:none!important;animation:none!important}
+/* ---------- Кнопка звука 🔊 / 🔇 ---------- */
+#sndBtn{position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;width:40px;height:40px;padding:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;cursor:pointer;appearance:none;-webkit-appearance:none;touch-action:manipulation;color:#fff;
+  border:1px solid rgba(255,255,255,.4);background:linear-gradient(135deg,rgba(255,255,255,.26),rgba(255,255,255,.07) 60%,rgba(255,214,150,.16));
+  -webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);
+  box-shadow:0 4px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.5);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .4s ease,background .6s ease,border-color .6s ease,box-shadow .6s ease}
+#sndBtn:active{transform:scale(.9)}
+#sndBtn.off{opacity:.65}
+body.paper #sndBtn{border-color:rgba(90,60,30,.2);background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,.4) 60%,rgba(244,214,160,.35));
+  box-shadow:0 4px 14px rgba(120,90,50,.18),inset 0 1px 0 rgba(255,255,255,.9)}
 .spark{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:40;
   background:radial-gradient(circle,#fff,#ffd88a 60%,transparent 70%);box-shadow:0 0 10px #ffd88a}

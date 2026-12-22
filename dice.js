@@ -59,11 +59,11 @@ const Dice = (() => {
     busy = true; btn.disabled = true;
     msg.style.opacity = 0;
     const face = DICE_PLAN[step];
-    spin(face); Sound.play('roll'); throwCube();
+    spin(face); Sound.play('roll', LANDINGS.slice(0, 3).map(l => l[0])); throwCube(); // 3 глухих стука — ровно в моменты ударов
     await sleep(THROW_MS + 40);
     const last = step === DICE_PLAN.length - 1;
     scene.classList.add('settled');
-    if (last) { H.notify('success'); scene.classList.add('gold'); FX.burst(innerWidth / 2, innerHeight * .4, 36); Sound.play('chime'); }
+    if (last) { H.notify('success'); scene.classList.add('gold'); FX.burst(innerWidth / 2, innerHeight * .4, 36); Sound.play('arpeggio'); }
     else H.impact('medium');
     msg.classList.toggle('win', last);
     msg.textContent = pick(DICE_MSG[step]); msg.style.opacity = 1;

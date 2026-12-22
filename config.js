@@ -6,7 +6,7 @@ const TG_USERNAME  = 'YOUR_USERNAME';             // твой ник без @
 const BOT_TOKEN    = 'BOT_TOKEN';                 // токен от @BotFather
 const CHAT_ID      = 'YOUR_CHAT_ID';              // твой числовой chat_id
 const TEST_KEY     = 'carolina-test';             // ?test=carolina-test&screen=1..5
-const SOUND_ON     = false;                       // звук (заготовка), включим позже
+const SOUND_ON     = true;                        // генеративный звук (sound.js); false — полностью выключить и скрыть иконку
 const HOLD_MS      = 3500;
 
 const LETTER_EYEBROW = 'Новый год · 2027';

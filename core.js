@@ -102,16 +102,14 @@ const FX = (() => {
   return { burst };
 })();
 
-/* ============ Звук (заготовка, выключено) ============ */
-const Sound = {
-  play() { if (!SOUND_ON) return; /* позже: клик кубика, колокольчик, треск льда */ }
-};
+/* ============ Звук: см. sound.js (const Sound) ============ */
 
 /* ============ Экраны ============ */
 const screens = { 1: '#s-wait', 2: '#s-ice', 3: '#s-dice', 4: '#s-env', 5: '#s-letter' };
 let current = 0;
 function show(n) {
   current = n;
+  Sound.scene(n);
   for (const k in screens) $(screens[k]).classList.toggle('active', +k === n);
   if (n < 5) { document.body.classList.remove('paper'); setChrome('#0d1117'); }
   else { document.body.classList.add('paper'); setChrome('#FAF7F2'); }
