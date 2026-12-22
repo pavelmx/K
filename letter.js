@@ -6,6 +6,12 @@ const Letter = (() => {
   let idx = 0, items = [], busy = false, ready = false, timers = [], lastTap = 0;
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const toEnd = () => sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+  // плавно подводим скролл так, чтобы новый абзац был виден целиком (если он выше экрана — хотя бы его начало)
+  function follow(p) {
+    const r = p.getBoundingClientRect(), s = sc.getBoundingClientRect();
+    const d = Math.min(r.bottom - (s.bottom - 120), r.top - (s.top + 84));
+    if (d > 0) sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' });
+  }
 
   function mkPara(text, isSign, isFirst) {
     const p = document.createElement('p');
@@ -17,7 +23,7 @@ const Letter = (() => {
     }
     words.forEach((w, i) => {
       const s = document.createElement('span'); s.className = 'w'; s.textContent = w;
-      s.style.transitionDelay = (Math.min(i, 46) * 42) + 'ms';
+      s.style.transitionDelay = (Math.min(i, 46) * 34) + 'ms';
       p.appendChild(s); p.appendChild(document.createTextNode(' '));
     });
     return p;
@@ -25,13 +31,15 @@ const Letter = (() => {
   function revealNext(first) {
     if (idx >= items.length) return;
     const last = idx === items.length - 1;
+    // уже прочитанные абзацы остаются на листе, но становятся чуть мягче
+    box.querySelectorAll('p.in:not(.read)').forEach(o => o.classList.add('read'));
     const p = mkPara(items[idx], last, idx === 0);
     box.appendChild(p); idx++;
     if (!first) H.select();
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('in')));
-    later(toEnd, 150);
+    later(() => follow(p), 120);
     if (idx >= items.length) {
-      nextEl.classList.remove('on');
+      nextEl.classList.remove('on');                 // на последнем абзаце стрелка исчезает полностью
       later(() => {
         reply.style.display = 'flex';
         requestAnimationFrame(() => requestAnimationFrame(() => reply.classList.add('show')));
@@ -43,12 +51,12 @@ const Letter = (() => {
     timers.forEach(clearTimeout); timers = [];
     idx = 0; busy = false; ready = false; box.innerHTML = ''; sent.textContent = '';
     reply.classList.remove('show'); reply.style.display = 'none'; nextEl.classList.remove('on');
-    scr.classList.remove('intro'); sc.scrollTop = 0;
+    scr.classList.remove('intro'); sc.style.scrollBehavior = 'auto'; sc.scrollTop = 0; sc.style.scrollBehavior = '';
     title.textContent = pick(LETTER_TITLES); eyebrow.textContent = LETTER_EYEBROW;
     items = LETTER.concat([pick(SIGNS)]);
     later(() => scr.classList.add('intro'), 500);
     later(() => { ready = true; revealNext(true); }, 1900);
-    later(() => nextEl.classList.add('on'), 4200);
+    later(() => { if (idx < items.length) nextEl.classList.add('on'); }, 3800);
     const auto = TEST ? parseInt(params.get('para'), 10) : 0; // только для проверки
     if (auto > 0) for (let k = 1; k < auto; k++) later(() => revealNext(true), 1900 + k * 300);
   }

@@ -6,5 +6,5 @@
   if (TEST) { show(2); return; }
   await Clock.sync();
   if (DEBUG_WAIT_SEC > 0) { Wait.start(); return; }
-  if (Clock.ready() && Clock.now() >= new Date(OPEN_AT).getTime()) show(2); else Wait.start();
+  Wait.start(); // если время уже вышло, первый экран сам покажет кнопку «Открыть»
 })();

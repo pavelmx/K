@@ -114,7 +114,7 @@ function show(n) {
   current = n;
   for (const k in screens) $(screens[k]).classList.toggle('active', +k === n);
   if (n < 5) { document.body.classList.remove('paper'); setChrome('#0d1117'); }
-  else { document.body.classList.add('paper'); setChrome('#FAF8F5'); }
+  else { document.body.classList.add('paper'); setChrome('#FAF7F2'); }
   if (n === 2) Ice.reset();
   if (n === 3) Dice.reset();
   if (n === 4) Env.reset();
@@ -139,12 +139,22 @@ const Wait = (() => {
     if (left > 36e5) return 'Последние часы ожидания';
     return 'Ещё чуть-чуть...';
   }
+  let opened = false;
+  function ready() { // время пришло: не замораживаем стекло сразу, а показываем кнопку
+    if (opened) return;
+    opened = true;
+    $('#waitText').innerHTML = 'Время пришло ✨<br>Лёд ждёт твоего тепла';
+    $('#waitSub').textContent = '';
+    $('#s-wait').classList.add('ready');
+    H.notify('success');
+  }
   function tick() {
+    if (opened) return;
     const n = Clock.now();
     if (n === null) { $('#waitSub').textContent = 'Нужен интернет, чтобы свериться с часами ✨'; return; }
     if (DEBUG_WAIT_SEC > 0 && !targetSet) { target = n + DEBUG_WAIT_SEC * 1000; targetSet = true; } // тестовый таймер от запуска
     const left = target - n;
-    if (left <= 0) { clearInterval(timer); next(); return; }
+    if (left <= 0) { clearInterval(timer); ready(); return; }
     const s = Math.ceil(left / 1000);
     $('#t-d').textContent = pad(Math.floor(s / 86400));
     $('#t-h').textContent = pad(Math.floor(s % 86400 / 3600));
@@ -152,9 +162,9 @@ const Wait = (() => {
     $('#t-s').textContent = pad(s % 60);
     $('#waitSub').textContent = sub(left);
   }
-  function next() { show(2); }
   function start() {
     show(1); tick();
+    if (opened) return;
     timer = setInterval(() => {
       if (!Clock.ready()) Clock.sync().then(tick);
       tick();
@@ -163,5 +173,6 @@ const Wait = (() => {
   $('#s-wait').addEventListener('pointerdown', e => {
     FX.burst(e.clientX, e.clientY, 16); H.impact('light'); Sound.play('tap');
   });
+  $('#openIce').addEventListener('click', () => { if (!opened) return; H.impact('medium'); Sound.play('tap'); show(2); });
   return { start };
 })();
