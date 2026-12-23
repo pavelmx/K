@@ -97,6 +97,7 @@ const Dice = (() => {
   async function roll() {
     if (busy || step >= DICE_PLAN.length) return;
     busy = true; btn.disabled = true;
+    Stats.hit('roll');
     msg.style.opacity = 0;
     const face = DICE_PLAN[step];
     spin(face); Sound.play('roll', LANDINGS.slice(0, 3).map(l => l[0])); throwCube(); // 3 глухих стука — ровно в моменты ударов

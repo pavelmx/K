@@ -1,0 +1,35 @@
+#env{position:absolute;inset:0;transform-style:preserve-3d;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35)) drop-shadow(0 24px 30px rgba(0,0,0,.5))}
+/* внутренность: винная подкладка с золотыми линиями — вырез кармана всегда читается; снизу «торец» бумаги */
+#env .back{position:absolute;inset:0;border-radius:7px;z-index:1;
+  box-shadow:0 1px 0 #d6bc89,0 2px 0 #c4a771,0 3px 0 #ad8f5c,0 4px 0 #8f7347;
+  background:radial-gradient(80% 60% at 50% 62%,rgba(20,0,6,.55),transparent 75%),
+    repeating-radial-gradient(circle at 50% -35%,transparent 0 11px,rgba(236,196,120,.3) 11px 12px),
+    linear-gradient(180deg,#8d2c3a,#4c111d)}
+/* сложенное письмо: внутри кармана; пропорции задаёт paper.js */
+#env .paperIn{position:absolute;left:10%;right:10%;top:6%;border-radius:2px;z-index:2;overflow:hidden;background:#f5ecd9;
+  transition:transform 1.5s cubic-bezier(.55,0,.2,1) .55s;box-shadow:0 -2px 12px rgba(30,0,8,.35)}
+/* выезжает вверх из выреза и полностью освобождает карман */
+#envWrap.open .paperIn{transform:translateY(-101%)}
+#env .front{position:absolute;inset:0;z-index:3;pointer-events:none}
+#env .front svg{display:block;width:100%;height:100%;overflow:hidden;border-radius:7px}
+/* тень закрытого клапана на кармане */
+#env .fshadow{position:absolute;left:0;right:0;top:0;height:60%;z-index:3;pointer-events:none;filter:blur(5px);transition:opacity .5s cubic-bezier(.4,0,.2,1)}
+#env .fshadow::before{content:"";position:absolute;inset:0;background:rgba(92,58,20,.34);clip-path:polygon(2% 0,98% 0,50% 100%)}
+#envWrap.open .fshadow{opacity:0}
+/* закрытый клапан лежит поверх всего; в момент, когда он встаёт ребром (~.45с), уходит за бумагу */
+#env .flap{position:absolute;left:0;right:0;top:0;height:57%;transform-origin:top center;transform-style:preserve-3d;z-index:4;
+  transition:transform 1.1s cubic-bezier(.5,0,.2,1),z-index 0s linear 0s}
+#envWrap.open .flap{z-index:1;transition:transform 1.1s cubic-bezier(.5,0,.2,1),z-index 0s linear .43s}
+#env .flap::before,#env .flap::after{content:"";position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* лицевая сторона клапана: чуть шире выреза, со светлой кромкой по краю */
+#env .flap::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbf0d6'/%3E%3Cstop offset='1' stop-color='%23e3c992'/%3E%3C/linearGradient%3E%3Cpath d='M0 0H100L53 96Q50 99 47 96Z' fill='url(%23g)'/%3E%3Cpath d='M0 0L47 96Q50 99 53 96L100 0' fill='none' stroke='%23fffaf0' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100%;
+  clip-path:polygon(0 0,100% 0,53% 96%,51.5% 97.5%,50% 98%,48.5% 97.5%,47% 96%)}
+/* изнанка клапана: та же подкладка в кремовой рамке (после поворота остриё смотрит вверх) */
+#env .flap::after{transform:rotateX(180deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Crect width='100' height='100' fill='%23ead6a8'/%3E%3Cpath d='M5 100L50 9L95 100Z' fill='%23762231'/%3E%3Cg fill='none' stroke='%23ecc478' stroke-opacity='.45' vector-effect='non-scaling-stroke'%3E%3Cpath d='M15 100Q50 45 85 100M27 100Q50 62 73 100M39 100Q50 80 61 100M50 9V55'/%3E%3C/g%3E%3C/svg%3E") 0 0/100% 100%;
+  clip-path:polygon(0 100%,100% 100%,53% 4%,51.5% 2.5%,50% 2%,48.5% 2.5%,47% 4%)}
+#envWrap.open .flap{transform:rotateX(180deg)}
+/* лёгкий объёмный наклон в покое (на обе стороны конверта сразу) */
+#envSpin{animation:envTilt 7s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes envTilt{0%{rotate:1 1 0 8deg}50%{rotate:1 0 0 7deg}100%{rotate:1 -1 0 8deg}}
+#s-env.opening #envSpin{animation:none;transition:rotate .9s cubic-bezier(.4,0,.2,1)}
+@media (prefers-reduced-motion:reduce){#envSpin{animation:none}}

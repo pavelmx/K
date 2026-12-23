@@ -1,7 +1,7 @@
 'use strict';
 /* ============ Экран 4: конверт ============ */
 const Env = (() => {
-  const wrap = $('#envWrap'), scr = $('#s-env'), paper = wrap.querySelector('.paperIn'), sheet = $('#sheet'), seal = $('#seal');
+  const wrap = $('#envWrap'), scr = $('#s-env'), paper = wrap.querySelector('.paperIn'), seal = $('#seal');
   let opened = false, nudgeT = 0;
 
   // осколки сургуча: разлетаются и растворяются при растрескивании
@@ -79,7 +79,7 @@ const Env = (() => {
     if (opened || faceDown()) return; opened = true;
     stopSpin(); spinEl.getAnimations && spinEl.getAnimations().forEach(a => a.cancel()); angle = 0; applyAngle();
     // 1. печать трескается и растворяется
-    H.impact('heavy'); Sound.play('paper');
+    H.impact('heavy'); Sound.play('seal');
     mkShards();
     wrap.classList.add('cracked');
     const sr = seal.getBoundingClientRect();
@@ -90,41 +90,34 @@ const Env = (() => {
     // 2. клапан открывается, лист выезжает
     // плавно останавливаем «парение» конверта, а не обрываем его рывком
     wrap.style.translate = getComputedStyle(wrap).translate;
+    spinEl.style.rotate = getComputedStyle(spinEl).rotate;   // наклон выравниваем так же плавно
     scr.classList.add('opening'); wrap.classList.add('open');
-    void wrap.offsetWidth; wrap.style.translate = '0px 0px';
+    void wrap.offsetWidth; wrap.style.translate = '0px 0px'; spinEl.style.rotate = '0deg';
     H.impact('medium');
     await sleep(700); H.impact('light');           // лист начинает выезжать
-    await sleep(1250);                             // лист полностью вышел из конверта (~1.9 с)
-    // 3. настоящий лист подменяется «двойником» (#sheet) ровно в том же месте и с тем же фоном —
-    // шва не видно. Двойник зумится на весь экран, а пустой конверт уходит вниз и растворяется.
-    // Фон страницы (body.paper) включаем только когда лист уже закрыл весь экран: тёмный фон
-    // не успевает «серить» на переходе.
-    // GSAP-таймлайн: лист (full-size, transform-origin 0 0) «вырастает» из позиции в конверте на весь экран только через transform
+    await sleep(1400);                             // лист полностью вышел из конверта (~1.9 с)
+    // 3. сложенное письмо в конверте подменяется таким же листом (#sheet) ровно в том же месте:
+    // он вылетает, разворачивается и занимает весь экран (paper.js), пустой конверт уходит вниз
     const r = paper.getBoundingClientRect();
-    sheet.style.transition = 'none'; sheet.style.opacity = 1;
-    sheet.classList.add('on'); paper.style.visibility = 'hidden';
-    wrap.classList.add('gone'); sheet.classList.add('full');
-    H.impact('soft');
-    if (window.gsap) {
-      await new Promise(res => gsap.timeline({ onComplete: res })
-        .fromTo(sheet, { x: r.left, y: r.top, scaleX: r.width / innerWidth, scaleY: r.height / innerHeight, transformOrigin: '0 0' },
-          { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: 1.2, ease: 'power3.inOut' }));
-    } else await sleep(1200);                      // лист занял весь экран
-    sheet.style.transition = '';
+    const landed = Paper.unfold(r);
+    paper.style.visibility = 'hidden';
+    wrap.classList.add('gone');
+    H.impact('soft'); Sound.play('whoosh', false);
+    await landed;                                  // лист занял весь экран
+    H.impact('light');
     document.body.classList.add('paper'); setChrome('#FAF7F2');
     show(5);
-    await sleep(900);                              // письмо проявилось под листом (фон у них одинаковый)
-    sheet.style.opacity = 0;
-    await sleep(1000);
-    sheet.classList.remove('on', 'full'); if (window.gsap) gsap.set(sheet, { clearProps: 'all' }); sheet.removeAttribute('style'); paper.style.visibility = '';
+    await sleep(900);                              // письмо проявилось под листом (картинка у них одна)
+    await Paper.hide();
+    paper.style.visibility = '';
   }
   let pending = null;
   function arriveFrom(x, y) { pending = { x, y }; }   // конверт прилетает с места, где был кубик
   function reset() {
     opened = false; stopSpin(); drag = null; dragged = false; angle = 0; applyAngle(); peekT = setTimeout(peek, 2100);
-    scr.classList.remove('opening'); wrap.classList.remove('open', 'gone', 'cracked'); wrap.style.translate = '';
+    scr.classList.remove('opening'); wrap.classList.remove('open', 'gone', 'cracked'); wrap.style.translate = ''; spinEl.style.rotate = '';
     seal.classList.remove('nudge'); seal.querySelectorAll('.shard').forEach(n => n.remove());
-    sheet.classList.remove('on', 'full'); sheet.removeAttribute('style'); paper.style.visibility = '';
+    Paper.reset(); Paper.build(); paper.style.visibility = '';
     wrap.getAnimations && wrap.getAnimations().forEach(a => { if (a.constructor.name !== 'CSSAnimation') a.cancel(); });
     if (pending && wrap.animate) {
       const p = pending; pending = null;
@@ -141,7 +134,10 @@ const Env = (() => {
   wrap.addEventListener('click', e => {
     if (dragged) { dragged = false; return; }          // это был свайп, а не тап
     if (faceDown()) return;
-    if (e.target.closest('#seal')) open(); else nudge();
+    // в 3D-слоях браузер иногда отдаёт тап по печати самому конверту, поэтому проверяем ещё и координаты
+    const r = seal.getBoundingClientRect();
+    const near = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 18;
+    if (near || e.target.closest('#seal')) open(); else nudge();
   });
   if (TEST && params.has('autoopen')) setTimeout(open, 1200); // только для проверки
   return { reset, arriveFrom };

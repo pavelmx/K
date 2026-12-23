@@ -40,6 +40,7 @@ const Letter = (() => {
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('in')));
     later(() => follow(p), 120);
     if (idx >= items.length) {
+      Stats.send('📖 Дочитала письмо до конца (раз №' + Stats.hit('letter') + ')\nБросков кубика всего: ' + Stats.hit('roll', 0));
       nextEl.classList.remove('on');                 // на последнем абзаце стрелка исчезает полностью
       later(() => {
         reply.style.display = 'flex';
@@ -55,6 +56,7 @@ const Letter = (() => {
     scr.classList.remove('intro'); sc.style.scrollBehavior = 'auto'; sc.scrollTop = 0; sc.style.scrollBehavior = '';
     title.textContent = pick(LETTER_TITLES); eyebrow.textContent = LETTER_EYEBROW;
     items = LETTER.concat([pick(SIGNS)]);
+    Paper.build();
     later(() => scr.classList.add('intro'), 500);
     later(() => { ready = true; revealNext(true); }, 1900);
     later(() => { if (idx < items.length) nextEl.classList.add('on'); }, 3800);
@@ -66,17 +68,6 @@ const Letter = (() => {
     const n = performance.now(); if (n - lastTap < 500) return; lastTap = n;
     revealNext(false);
   }
-  async function send(text) {
-    if (!BOT_TOKEN || BOT_TOKEN === 'BOT_TOKEN') return false;
-    try {
-      const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: CHAT_ID, text: 'Ответ на поздравление: ' + text })
-      });
-      const j = await r.json();
-      return !!j.ok;
-    } catch (e) { return false; }
-  }
   function openChat(text) {
     const url = 'https://t.me/' + TG_USERNAME + (text ? '?text=' + encodeURIComponent(text) : '');
     if (tg && tg.openTelegramLink) safe(() => tg.openTelegramLink(url)); else window.open(url, '_blank');
@@ -85,9 +76,10 @@ const Letter = (() => {
     const b = e.target.closest('.chip'); if (!b || busy) return;
     const i = +b.dataset.i;
     H.notify('success');
-    if (i === 2) { await sleep(300); openChat(''); return; }
+    const label = 'Нажала «' + b.textContent.trim() + '»';
+    if (i === 2) { Stats.send('💌 ' + label); await sleep(300); openChat(''); return; }
     busy = true; sent.textContent = 'Отправляю...';
-    const ok = await send(REPLIES[i]);
+    const ok = await Stats.send('💌 ' + label);
     if (ok) { sent.textContent = 'Отправлено ✨ Спасибо тебе!'; }
     else {
       sent.textContent = 'Открываю чат...';

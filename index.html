@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="fonts.css?v=2">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <div id="bg"></div>
@@ -26,7 +26,7 @@
       <div class="tu"><b id="t-m">00</b><small>минут</small></div><span class="tsep">:</span>
       <div class="tu"><b id="t-s">00</b><small>секунд</small></div>
     </div>
-    <div id="waitText">Тсс, ещё рано...<br>Магия откроется в 00:00 ✨</div>
+    <div id="waitText">Доступ откроется в новогоднюю ночь</div>
     <div id="waitSub"></div>
     <button id="openIce" type="button" aria-label="Открыть">
       <svg viewBox="0 0 220 60" aria-hidden="true">
@@ -44,11 +44,12 @@
     <canvas id="iceCv"></canvas>
     <canvas id="rimCv"></canvas>
     <div id="flash"></div>
+    <p id="warm" role="status"></p>
   </section>
 
   <!-- 3. Кубик -->
   <section class="screen" id="s-dice">
-    <h2 id="diceTitle">Проверим твою удачу?<br>Выбей 6, чтобы открыть конверт 🎲</h2>
+    <h2 id="diceTitle">Проверим твою удачу<br>Выбей 6, чтобы забрать кое-что...</h2>
     <div id="stage">
       <div id="tshadow"></div>
       <div id="scene"><canvas id="cubeCv"></canvas></div>
@@ -57,7 +58,7 @@
     <div id="diceMsg"></div>
     <div id="diceActions">
       <button class="btn" id="rollBtn">Бросить кубик</button>
-      <button class="glass" id="openBtn" type="button">Забрать письмо ✨</button>
+      <button class="glass" id="openBtn" type="button">Забрать</button>
     </div>
     <div id="shakeHint">можно просто встряхнуть телефон</div>
   </section>
@@ -97,7 +98,23 @@
       <div id="env">
         <div class="back"></div>
         <div class="paperIn"></div>
-        <div class="front"></div>
+        <div class="front">
+          <svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="evL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4e3bc"/><stop offset="1" stop-color="#dcc08a"/></linearGradient>
+              <linearGradient id="evR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ead4a4"/><stop offset="1" stop-color="#d2b47c"/></linearGradient>
+              <linearGradient id="evB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8eaca"/><stop offset="1" stop-color="#e2c793"/></linearGradient>
+              <filter id="evS" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="-1.5" stdDeviation="3" flood-color="#5a3a12" flood-opacity=".35"/></filter>
+              <filter id="evG" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" result="n"/><feColorMatrix in="n" values="0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .22 0"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+            </defs>
+            <path d="M0 0L160 115L0 200Z" fill="url(#evL)"/>
+            <path d="M300 0L140 115L300 200Z" fill="url(#evR)"/>
+            <path d="M0 200L136 111Q150 103 164 111L300 200Z" fill="url(#evB)" filter="url(#evS)"/>
+            <path d="M0 0L160 115L150 108L140 115L300 0V200H0Z" filter="url(#evG)"/>
+            <path d="M.5 1L150 108.6L299.500 1M1 199.500L136 111Q150 103 164 111L299 199.500" fill="none" stroke="#fff8e6" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+          </svg>
+        </div>
+        <i class="fshadow"></i>
         <div class="flap"></div>
         <div id="seal" role="button" aria-label="Коснись печати, чтобы открыть">
           <i class="sglow"></i>
@@ -123,8 +140,8 @@
       <div id="paras"></div>
       <div id="reply">
         <h3>Ответить мне?</h3>
-        <button class="chip" data-i="0">Я тоже очень рада ❤️</button>
-        <button class="chip" data-i="1">Это так мило, спасибо 🥺</button>
+        <button class="chip" data-i="0">Засчитано, Бублик 🤍</button>
+        <button class="chip" data-i="1">Ну такое себе, слишком ванильно 😒</button>
         <button class="chip ghost" data-i="2">Написать свой ответ ✍️</button>
         <div id="sent"></div>
         <button id="again">Пройти заново ↺</button>
@@ -137,14 +154,16 @@
 <div id="sheet"></div>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
 <script>window.gsap||document.write('<script src="vendor/gsap.min.js"><\/script>')</script>
-<script src="config.js?v=3"></script>
-<script src="sound.js?v=7"></script>
-<script src="core.js?v=6"></script>
-<script src="ice.js?v=8"></script>
+<script src="config.js?v=6"></script>
+<script src="sound.js?v=8"></script>
+<script src="core.js?v=7"></script>
+<script src="stats.js?v=2"></script>
+<script src="paper.js?v=1"></script>
+<script src="ice.js?v=9"></script>
 <script src="cube.js?v=3"></script>
-<script src="dice.js?v=8"></script>
-<script src="env.js?v=8"></script>
-<script src="letter.js?v=3"></script>
-<script src="main.js?v=1"></script>
+<script src="dice.js?v=9"></script>
+<script src="env.js?v=12"></script>
+<script src="letter.js?v=6"></script>
+<script src="main.js?v=2"></script>
 </body>
 </html>

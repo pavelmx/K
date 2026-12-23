@@ -5,7 +5,8 @@
    считается на грубой сетке (GS px) и растягивается билинейно — резких линий нет. */
 const Ice = (() => {
   const scr = $('#s-ice'), cv = $('#iceCv'), rcv = $('#rimCv'), c = cv.getContext('2d'), rc = rcv.getContext('2d');
-  const flash = $('#flash'), blurEl = $('#iceBlur');
+  const flash = $('#flash'), blurEl = $('#iceBlur'), warm = $('#warm');
+  warm.textContent = WARM_TEXT;
   // центральный портретный кроп текстуры инея, уже подкрашенный в голубой иней (с альфой).
   // Пиксели картинки в коде не читаем: при открытии через file:// getImageData бросает SecurityError.
   const FROST_SRC = 'frost/frost-tint.webp';
@@ -298,15 +299,19 @@ const Ice = (() => {
     flash.style.opacity = 1;
     FX.burst(innerWidth / 2, innerHeight * .45, 40);
     await sleep(700);
-    show(3);
-    await sleep(900);
+    // тёплое сообщение на ночном фоне: лёд и вспышка уходят, текст держится WARM_MS, дальше — кубик
+    scr.classList.add('warmed');
     flash.style.opacity = 0;
+    H.impact('soft');
+    await sleep(WARM_MS);
+    show(3);
   }
   function reset() {
     done = false; holding = false; refreezing = false; closing = null; writeT = 0;
     if (!built) build();
     wipe(); setOrigin(W / 2, Hh * .46);
     flash.style.opacity = 0;
+    scr.classList.remove('warmed');
     cancelAnimationFrame(raf); raf = 0;
     if (TEST && params.has('still')) { // только для проверки: сразу замёрзший экран, ?p=0..1 — степень таяния
       freeze = 1; freezing = false; writeT = WRITE_MS; progress = parseFloat(params.get('p')) || 0;

@@ -1,7 +1,7 @@
 'use strict';
 /* ============ Звук: генеративный SoundEngine (Web Audio API, без внешних файлов) ============
    Публичный API:
-     Sound.play(name, arg)   — эффекты: tap, crack, freeze, melt, roll, arpeggio, whoosh, paper, para
+     Sound.play(name, arg)   — эффекты: tap, crack, freeze, melt, roll, arpeggio, whoosh, seal, para
      Sound.toggle()          — вкл/выкл (кнопка 🔊/🔇 в правом верхнем углу)
    Контекст создаётся и запускается при первом касании экрана (политика автоплея браузеров). */
 class SoundEngine {
@@ -254,19 +254,31 @@ class SoundEngine {
     this._shape(g, t, 0.12, 0.5, 1.2); s.connect(f); f.connect(g); this._route(g, 0.3);
     if (bells !== false) for (let i = 0; i < 6; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.1 + Math.random() * 0.9, 0.025, 1.1, { wet: 0.6, ratio: 2.76, rvol: 0.4 });
   }
-  _fx_paper() { // мягкий шелест бумаги
+  _fx_seal() { // слом сургуча: трещинка → сухой плотный разлом → редкие крошки (без шелеста)
     const c = this.ctx, t = c.currentTime;
-    const bs = this._noise(t, 0.95), bf = c.createBiquadFilter(), bg = c.createGain();
-    bf.type = 'bandpass'; bf.frequency.value = 1700; bf.Q.value = 0.6;
-    this._shape(bg, t, 0.05, 0.35, 0.95); bs.connect(bf); bf.connect(bg); this._route(bg, 0.1);
-    for (let i = 0; i < 16; i++) {
-      const tt = t + 0.03 + Math.random() * 0.8, dur = 0.025 + Math.random() * 0.07;
-      const s = this._noise(tt, dur), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 1600 + Math.random() * 3000; f.Q.value = 0.7 + Math.random() * 1.2;
-      const v = (0.03 + 0.06 * Math.random()) * (1 - Math.abs(tt - t - 0.4) / 0.8 * 0.5);
-      g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(v, tt + dur * 0.25); g.gain.linearRampToValueAtTime(0.0001, tt + dur);
-      s.connect(f); f.connect(g); this._route(g, 0.1);
-    }
+    const out = c.createBiquadFilter(); out.type = 'lowpass'; out.frequency.value = 3400; this._route(out, 0.06);
+    const hit = (tt, type, freq, q, vol, len) => { // короткий шумовой щелчок
+      const s = this._noise(tt, len), f = c.createBiquadFilter(), g = c.createGain();
+      f.type = type; f.frequency.value = freq; f.Q.value = q;
+      this._shape(g, tt, vol, 0.002, len); s.connect(f); f.connect(g); g.connect(out);
+    };
+    const body = (tt, f0, f1, vol, len) => { // «тело» воска: быстро падающий тон
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f0, tt); o.frequency.exponentialRampToValueAtTime(f1, tt + len);
+      this._shape(g, tt, vol, 0.002, len); o.connect(g); g.connect(out); o.start(tt); o.stop(tt + len + 0.05);
+    };
+    // 1. первая трещинка под пальцем
+    hit(t, 'bandpass', 1800, 3, 0.35, 0.022);
+    body(t, 520, 300, 0.07, 0.035);
+    // 2. разлом — в момент, когда половинки расходятся (0.22 с, как в анимации)
+    const b = t + 0.22;
+    hit(b, 'bandpass', 1400, 1.3, 0.9, 0.05);
+    hit(b, 'lowpass', 520, 0.7, 0.6, 0.1);
+    body(b, 240, 85, 0.32, 0.11);
+    body(b, 820, 540, 0.11, 0.045);
+    hit(b + 0.032, 'bandpass', 2200, 3, 0.45, 0.022);
+    // 3. крошки сургуча, всё тише
+    [0.14, 0.23, 0.35, 0.52].forEach((d, i) => hit(b + d + Math.random() * 0.03, 'bandpass', 1100 + Math.random() * 900, 5, 0.3 - i * 0.055, 0.018));
   }
   _fx_para() { // еле слышный воздушный перезвон при появлении абзаца
     const c = this.ctx, t = c.currentTime, P = SoundEngine.PARA, n = 2 + Math.floor(Math.random() * 2), i0 = Math.floor(Math.random() * P.length);

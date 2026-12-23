@@ -148,17 +148,17 @@ const Wait = (() => {
   let timer = null;
   function sub(left) {
     const d = left / 864e5;
-    if (d > 3) return 'Ещё немного, и начнётся что-то особенное';
+    if (d > 3) return 'Ещё пара дней, и всё откроется';
     if (d > 1) return 'Осталось всего пару дней';
-    if (d > 0.25) return 'Уже совсем скоро ✨';
+    if (d > 0.25) return 'Уже совсем скоро';
     if (left > 36e5) return 'Последние часы ожидания';
-    return 'Ещё чуть-чуть...';
+    return 'Терпение, ещё немного';
   }
   let opened = false;
   function ready() { // время пришло: не замораживаем стекло сразу, а показываем кнопку
     if (opened) return;
     opened = true;
-    $('#waitText').innerHTML = 'Время пришло ✨<br>Лёд ждёт твоего тепла';
+    $('#waitText').innerHTML = 'Время пришло ✨<br>Проверим?';
     $('#waitSub').textContent = '';
     $('#s-wait').classList.add('ready');
     H.notify('success');
@@ -188,6 +188,8 @@ const Wait = (() => {
       tick();
     }, 500);
   }
+  // вернулась в приложение после сна телефона — заново сверяем время
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !opened) Clock.sync().then(tick); });
   $('#s-wait').addEventListener('pointerdown', e => {
     FX.burst(e.clientX, e.clientY, 16); H.impact('light'); Sound.play('tap');
   });
