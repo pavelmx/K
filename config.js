@@ -1,7 +1,7 @@
 'use strict';
 /* ============ НАСТРОЙКИ (правь здесь) ============ */
 const OPEN_AT      = '2027-01-01T00:00:00+03:00'; // Минск, абсолютное время
-const DEBUG_WAIT_SEC = 0;                        // ВРЕМЕННО: ждать N секунд от запуска вместо OPEN_AT. Для боя поставь 0
+const DEBUG_WAIT_SEC = 5;                        // ВРЕМЕННО: ждать N секунд от запуска вместо OPEN_AT. Для боя поставь 0
 const TG_USERNAME  = 'p_marchuk';             // твой ник без @
 const BOT_TOKEN    = '9161243601:AAEjRMhe--CLWqFJjEZVKaVPHS1o-3TxAn0';                 // токен от @BotFather
 const CHAT_ID      = '392562257';              // твой числовой chat_id
