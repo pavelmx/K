@@ -20,9 +20,15 @@ const Cube = (() => {
     void main(){
       vec2 s=vec2(gl_FragCoord.x-res*.5,res*.5-gl_FragCoord.y)/dpr;
       vec3 ro=vec3(0.,0.,620.)*M, rd=normalize(vec3(s/sc,-620.))*M;   /* v*M — поворот в координаты кубика */
-      float b=dot(ro,rd), h=b*b-dot(ro,ro)+12100.; if(h<0.) discard;
-      float t=-b-sqrt(h), px=1./(dpr*sc), best=1e5, bt=t;
-      for(int i=0;i<48;i++){ float d=box(ro+rd*t); if(d<best){best=d;bt=t;} if(d<.04||t>-b+110.) break; t+=d; }
+      /* сначала пересечение с описанным кубом (с запасом 1.1 на сглаживание контура): мимо — сразу выходим */
+      vec3 inv=1./(rd+vec3(equal(rd,vec3(0.)))*1e-6), mid=-ro*inv, ext=abs(inv)*${HALF + 1.1};
+      vec3 t0=mid-ext, t1=mid+ext;
+      float t=max(max(t0.x,t0.y),t0.z), tf=min(min(t1.x,t1.y),t1.z); if(t>tf) discard;
+      float px=1./(dpr*sc), best=1e5, bt=t;
+      /* плоская часть грани считается точно, без шагов; трассируются только скругления — так кубик заметно легче для телефона */
+      vec3 f0=mid-abs(inv)*${HALF}.; float th=max(max(f0.x,f0.y),f0.z);
+      if(dot(step(vec3(${HALF - RAD}.),abs(ro+rd*th)),vec3(1.))<1.5){ best=0.; bt=th; }
+      else for(int i=0;i<48;i++){ float d=box(ro+rd*t); if(d<best){best=d;bt=t;} if(d<.04||t>tf) break; t+=d; }
       /* допуск .05: всё, что луч достал, полностью непрозрачно (иначе на гранях проступают разводы); полутон — только контур */
       float alpha=clamp(1.-(best-.05)/px,0.,1.); if(alpha<=0.) discard;
       vec3 p=ro+rd*bt, q=abs(p)-vec3(${HALF - RAD}.);

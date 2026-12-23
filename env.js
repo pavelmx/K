@@ -70,7 +70,7 @@ const Env = (() => {
     const flick = performance.now() - drag.t < 90 ? Math.max(-1.6, Math.min(1.6, vel)) * 130 : 0;
     drag = null;
     const target = Math.round((angle + flick) / 180) * 180;
-    if (target !== angle) { settle(target); if (dragged) { H.impact('light'); Sound.play('whoosh'); } }
+    if (target !== angle) { settle(target); if (dragged) { H.impact('light'); Sound.play('whoosh', false); } }   // только шорох, без колокольчиков
   }
   addEventListener('pointerup', release); addEventListener('pointercancel', release);
   const faceDown = () => Math.cos(angle * Math.PI / 180) < .9;   // печать не видна или конверт ещё крутится

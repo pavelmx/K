@@ -246,13 +246,13 @@ class SoundEngine {
     for (let i = 0; i < 6; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.5 + Math.random() * 0.9, 0.02, 1.2, { wet: 0.6, ratio: 2.76, rvol: 0.4 });
     this._swell([50, 57, 62, 66], t, 0.05, 0.4, 3.2, 1400);
   }
-  _fx_whoosh() { // кубик улетает вверх
+  _fx_whoosh(bells) { // кубик улетает вверх; bells === false — только шорох (вращение конверта)
     const c = this.ctx, t = c.currentTime;
     const s = this._noise(t, 1.2), f = c.createBiquadFilter(), g = c.createGain();
     f.type = 'bandpass'; f.Q.value = 0.9;
     f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2800, t + 1.1);
     this._shape(g, t, 0.12, 0.5, 1.2); s.connect(f); f.connect(g); this._route(g, 0.3);
-    for (let i = 0; i < 6; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.1 + Math.random() * 0.9, 0.025, 1.1, { wet: 0.6, ratio: 2.76, rvol: 0.4 });
+    if (bells !== false) for (let i = 0; i < 6; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.1 + Math.random() * 0.9, 0.025, 1.1, { wet: 0.6, ratio: 2.76, rvol: 0.4 });
   }
   _fx_paper() { // мягкий шелест бумаги
     const c = this.ctx, t = c.currentTime;
