@@ -50,24 +50,24 @@ const Env = (() => {
     // шва не видно. Двойник зумится на весь экран, а пустой конверт уходит вниз и растворяется.
     // Фон страницы (body.paper) включаем только когда лист уже закрыл весь экран: тёмный фон
     // не успевает «серить» на переходе.
+    // GSAP-таймлайн: лист (full-size, transform-origin 0 0) «вырастает» из позиции в конверте на весь экран только через transform
     const r = paper.getBoundingClientRect();
-    sheet.style.transition = 'none';
-    sheet.style.left = r.left + 'px'; sheet.style.top = r.top + 'px';
-    sheet.style.width = r.width + 'px'; sheet.style.height = r.height + 'px';
-    sheet.style.borderRadius = '4px'; sheet.style.opacity = 1;
+    sheet.style.transition = 'none'; sheet.style.opacity = 1;
     sheet.classList.add('on'); paper.style.visibility = 'hidden';
-    void sheet.offsetWidth;
-    sheet.style.transition = '';
     wrap.classList.add('gone'); sheet.classList.add('full');
-    sheet.style.left = '0px'; sheet.style.top = '0px'; sheet.style.width = '100%'; sheet.style.height = '100%'; sheet.style.borderRadius = '0px';
     H.impact('soft');
-    await sleep(1200);                             // лист занял весь экран
+    if (window.gsap) {
+      await new Promise(res => gsap.timeline({ onComplete: res })
+        .fromTo(sheet, { x: r.left, y: r.top, scaleX: r.width / innerWidth, scaleY: r.height / innerHeight, transformOrigin: '0 0' },
+          { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: 1.2, ease: 'power3.inOut' }));
+    } else await sleep(1200);                      // лист занял весь экран
+    sheet.style.transition = '';
     document.body.classList.add('paper'); setChrome('#FAF7F2');
     show(5);
     await sleep(900);                              // письмо проявилось под листом (фон у них одинаковый)
     sheet.style.opacity = 0;
     await sleep(1000);
-    sheet.classList.remove('on', 'full'); sheet.removeAttribute('style'); paper.style.visibility = '';
+    sheet.classList.remove('on', 'full'); if (window.gsap) gsap.set(sheet, { clearProps: 'all' }); sheet.removeAttribute('style'); paper.style.visibility = '';
   }
   let pending = null;
   function arriveFrom(x, y) { pending = { x, y }; }   // конверт прилетает с места, где был кубик

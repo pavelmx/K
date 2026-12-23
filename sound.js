@@ -2,17 +2,16 @@
 /* ============ Звук: генеративный SoundEngine (Web Audio API, без внешних файлов) ============
    Публичный API:
      Sound.play(name, arg)   — эффекты: tap, crack, freeze, melt, roll, arpeggio, whoosh, paper, para
-     Sound.scene(n)          — какой экран сейчас (1–2: «подо льдом», lowpass ~400 Гц; 3+: чистый звук)
-     Sound.melt(p, holding)  — прогресс таяния 0..1 (гул растёт, фильтр чуть приоткрывается)
+      Sound.melt(p, holding)  — прогресс таяния 0..1 (гул нарастает, пока палец греет лёд)
      Sound.toggle()          — вкл/выкл (кнопка 🔊/🔇 в правом верхнем углу)
    Контекст создаётся и запускается при первом касании экрана (политика автоплея браузеров). */
 class SoundEngine {
   constructor() {
     this.enabled = typeof SOUND_ON === 'undefined' || !!SOUND_ON;
     if (!(window.AudioContext || window.webkitAudioContext)) this.enabled = false;
-    this.ctx = null; this.muted = false; this.frozen = true;
-    this._armed = false; this._swallow = 0; this._boxT = 0; this._chordT = 0; this._chord = 0; this._susT = 0;
-    this._drone = null; this._droneKill = 0; this._lastMelt = 0; this._meltP = 0; this._cutDirty = false;
+    this.ctx = null; this.muted = false;
+    this._armed = false; this._swallow = 0; this._susT = 0;
+    this._drone = null; this._droneKill = 0; this._lastMelt = 0;
     this._noiseBuf = null;
     if (!this.enabled) return;
     try { this.muted = localStorage.getItem('k_mute') === '1'; } catch (e) { /* без хранилища */ }
@@ -55,7 +54,7 @@ class SoundEngine {
     }
     return b;
   }
-  /* колокольчик: синус + обертон (ratio). opts.dest — своя шина (музыка), иначе шина эффектов с реверберацией opts.wet */
+  /* колокольчик: синус + обертон (ratio), шина эффектов с реверберацией opts.wet */
   _bell(f, t, vol, dur, opts) {
     const c = this.ctx, o = opts || {}, g = c.createGain();
     this._shape(g, t, vol, 0.004, dur);
@@ -64,7 +63,7 @@ class SoundEngine {
       const g2 = c.createGain(); this._shape(g2, t, vol * (o.rvol || 0.3), 0.003, dur * 0.35);
       const b = c.createOscillator(); b.type = 'sine'; b.frequency.value = f * o.ratio; b.connect(g2); g2.connect(g); b.start(t); b.stop(t + dur * 0.4 + 0.05);
     }
-    if (o.dest) g.connect(o.dest); else this._route(g, o.wet == null ? 0.4 : o.wet);
+    this._route(g, o.wet == null ? 0.4 : o.wet);
   }
   // мягкий «вдох» аккорда (треугольные волны через lowpass)
   _swell(midis, t, vol, up, dur, cut) {
@@ -163,102 +162,22 @@ class SoundEngine {
     const ir = this._impulse(3.4, 2.6);
 
     // эффекты: сухой сигнал + реверберация
-    this.sfx = c.createGain(); this.sfx.connect(this.master);
+    // шина эффектов проходит через мягкий lowpass: срезает «шипение» шума и слишком звонкие обертоны (> ~7 кГц)
+    this.sfx = c.createGain();
+    const sfxLp = c.createBiquadFilter(); sfxLp.type = 'lowpass'; sfxLp.frequency.value = 7000; sfxLp.Q.value = 0.5;
+    this.sfx.connect(sfxLp); sfxLp.connect(this.master);
     this.sfxWet = c.createGain();
     const sr = c.createConvolver(); sr.buffer = ir;
     const srg = c.createGain(); srg.gain.value = 0.55;
     this.sfxWet.connect(sr); sr.connect(srg); srg.connect(this.master);
 
-    // музыка: вход → (реверберация) → lowpass → мастер
-    this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = 0.7; this.lp.frequency.value = this._cut();
-    const mo = c.createGain(); mo.gain.value = 0.9; this.lp.connect(mo); mo.connect(this.master);
-    this.musicIn = c.createGain(); this.musicIn.connect(this.lp);
-    const mr = c.createConvolver(); mr.buffer = ir;
-    const mrg = c.createGain(); mrg.gain.value = 0.5;
-    this.musicIn.connect(mr); mr.connect(mrg); mrg.connect(this.lp);
-
-    // шина шкатулки с мягким эхом
-    this.boxBus = c.createGain(); this.boxBus.connect(this.musicIn);
-    const dl = c.createDelay(2); dl.delayTime.value = 0.46;
-    const fb = c.createGain(); fb.gain.value = 0.42;
-    const df = c.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 2200;
-    this.boxBus.connect(dl); dl.connect(df); df.connect(fb); fb.connect(dl); df.connect(this.musicIn);
-
-    this._startPad();
-    this._scheduleBox();
   }
 
-  /* ---------- фон: тёплый пэд ---------- */
-  _startPad() {
-    const c = this.ctx, t = c.currentTime, CH = SoundEngine.CHORDS[0];
-    // пэд вдвое тише прежнего; без расстройки пар осцилляторов (она давала ровное «моторное» биение)
-    const bus = c.createGain(); bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(0.17, t + 6);
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100; f.Q.value = 0.3;
-    bus.connect(f); f.connect(this.musicIn);
-    this._pad = [];
-    const vg = [0.12, 0.16, 0.14, 0.12];
-    CH.forEach((m, i) => {
-      const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = SoundEngine.mtof(m);
-      const g = c.createGain(); g.gain.value = vg[i];
-      // каждый голос «дышит» в своём медленном ритме — пэд живой, но без вибрато
-      const lf = c.createOscillator(); lf.frequency.value = 0.045 + i * 0.023 + Math.random() * 0.02;
-      const lg = c.createGain(); lg.gain.value = vg[i] * 0.55; lf.connect(lg); lg.connect(g.gain); lf.start();
-      o.connect(g); g.connect(bus); o.start();
-      this._pad.push([o]);
-    });
-    this._chordT = setInterval(() => this._nextChord(), 16000);
-  }
-  _nextChord() {
-    const c = this.ctx; if (!c || c.state !== 'running') return;
-    this._chord = (this._chord + 1) % SoundEngine.CHORDS.length;
-    const CH = SoundEngine.CHORDS[this._chord];
-    this._pad.forEach((vo, i) => vo.forEach(o => o.frequency.setTargetAtTime(SoundEngine.mtof(CH[i]), c.currentTime, 2.2)));
-  }
-
-  /* ---------- фон: музыкальная шкатулка ---------- */
-  _scheduleBox() {
-    clearTimeout(this._boxT);
-    this._boxT = setTimeout(() => {
-      if (this.ctx && this.ctx.state === 'running' && !this.muted) this._boxPhrase();
-      this._scheduleBox();
-    }, 2400 + Math.random() * 4600);
-  }
-  _boxPhrase() {
-    const S = SoundEngine.SCALE, c = this.ctx;
-    let t = c.currentTime + 0.02, i = Math.floor(Math.random() * S.length);
-    const n = Math.random() < 0.3 ? 2 + Math.floor(Math.random() * 2) : 1;
-    for (let k = 0; k < n; k++) {
-      this._bell(SoundEngine.mtof(S[i]), t, 0.07 + Math.random() * 0.035, 2.4, { dest: this.boxBus, ratio: 4, rvol: 0.22 });
-      t += 0.24 + Math.random() * 0.16;
-      i = Math.max(0, Math.min(S.length - 1, i + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2))));
-    }
-  }
-
-  /* ---------- фильтр «подо льдом» ---------- */
-  _cut() { return this.frozen ? 400 * Math.pow(3, this._meltP) : 16000; }
-  _ramp(target, dur) {
-    if (!this.ctx) return;
-    const f = this.lp.frequency, now = this.ctx.currentTime;
-    f.cancelScheduledValues(now); f.setValueAtTime(Math.max(f.value, 20), now);
-    f.exponentialRampToValueAtTime(target, now + dur);
-  }
-  scene(n) {
-    if (n <= 2) { this.frozen = true; this._meltP = 0; this._cutDirty = false; this._ramp(400, 1.4); }
-    else if (this.frozen) this.thaw();
-  }
-  thaw() { this.frozen = false; this._meltP = 0; this._cutDirty = false; this._ramp(16000, 3.4); }
   melt(p, holding) {
-    this._meltP = p;
-    const c = this.ctx; if (!c || c.state !== 'running' || !this.frozen) return;
-    const on = holding && p > 0;
-    if (!on) this._droneOff();                       // выключение — без троттлинга, чтобы гул не «застрял»
-    const nw = performance.now(); if (nw - this._lastMelt < 50 && !(!on && this._cutDirty && p === 0)) return; this._lastMelt = nw;
-    if (p > 0 || this._cutDirty) {
-      const f = this.lp.frequency, t = c.currentTime;
-      f.cancelScheduledValues(t); f.setTargetAtTime(400 * Math.pow(3, p), t, 0.15);
-      this._cutDirty = p > 0;
-    }
-    if (on) this._droneOn(p);
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    if (!holding || p <= 0) { this._droneOff(); return; }   // выключение — без троттлинга, чтобы гул не «застрял»
+    const nw = performance.now(); if (nw - this._lastMelt < 50) return; this._lastMelt = nw;
+    this._droneOn(p);
   }
   _droneOn(p) { // нарастающий тёплый гул, пока палец греет лёд
     const c = this.ctx, now = c.currentTime;
@@ -266,7 +185,7 @@ class SoundEngine {
     if (!this._drone) {
       const g = c.createGain(); g.gain.value = 0;
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = 300; f.connect(g);
-      const os = [['sine', 73.42, 0, 0.6], ['sawtooth', 146.83, 6, 0.18], ['triangle', 220, -5, 0.25]].map(([ty, fr, dt, v]) => {
+      const os = [['sine', 73.42, 0, 0.6], ['triangle', 146.83, 6, 0.2], ['triangle', 220, -5, 0.25]].map(([ty, fr, dt, v]) => {
         const o = c.createOscillator(), og = c.createGain(); o.type = ty; o.frequency.value = fr; o.detune.value = dt; og.gain.value = v;
         o.connect(og); og.connect(f); o.start(); return { o, base: fr };
       });
@@ -329,7 +248,7 @@ class SoundEngine {
   }
   _fx_melt() { // лёд растаял: осыпание корки + тёплое раскрытие
     const t = this.ctx.currentTime;
-    this.thaw(); this._droneOff();
+    this._droneOff();
     for (let i = 0; i < 10; i++) this._crackAt(t + i * 0.045 + Math.random() * 0.03, 0.7 + Math.random() * 0.5);
     this._swell([50, 57, 62, 66, 69], t, 0.05, 0.5, 3.6, 1500);
     [74, 78, 81, 86].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + 0.12 + i * 0.11, 0.06, 2.8, { wet: 0.6, ratio: 4, rvol: 0.2 }));
@@ -360,12 +279,12 @@ class SoundEngine {
   _fx_paper() { // мягкий шелест бумаги
     const c = this.ctx, t = c.currentTime;
     const bs = this._noise(t, 0.95), bf = c.createBiquadFilter(), bg = c.createGain();
-    bf.type = 'bandpass'; bf.frequency.value = 2200; bf.Q.value = 0.6;
+    bf.type = 'bandpass'; bf.frequency.value = 1700; bf.Q.value = 0.6;
     this._shape(bg, t, 0.05, 0.35, 0.95); bs.connect(bf); bf.connect(bg); this._route(bg, 0.1);
     for (let i = 0; i < 16; i++) {
       const tt = t + 0.03 + Math.random() * 0.8, dur = 0.025 + Math.random() * 0.07;
       const s = this._noise(tt, dur), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 2200 + Math.random() * 4500; f.Q.value = 0.7 + Math.random() * 1.5;
+      f.type = 'bandpass'; f.frequency.value = 1600 + Math.random() * 3000; f.Q.value = 0.7 + Math.random() * 1.2;
       const v = (0.03 + 0.06 * Math.random()) * (1 - Math.abs(tt - t - 0.4) / 0.8 * 0.5);
       g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(v, tt + dur * 0.25); g.gain.linearRampToValueAtTime(0.0001, tt + dur);
       s.connect(f); f.connect(g); this._route(g, 0.1);
@@ -379,9 +298,7 @@ class SoundEngine {
     s.connect(f); f.connect(g); this._route(g, 0.3);
   }
 }
-// D-мажор: пэд (Dmaj7 → Bm7 → Gmaj7 → Aadd9), пентатоника шкатулки, «стеклянные» и «воздушные» ноты
-SoundEngine.CHORDS = [[50, 61, 66, 69], [47, 57, 62, 66], [43, 59, 62, 66], [45, 57, 61, 64]]; // корень низко, остальные голоса выше — меньше гула
-SoundEngine.SCALE = [74, 76, 78, 81, 83, 86, 88];
+// «стеклянные» и «воздушные» ноты эффектов
 SoundEngine.GLASS = [88, 91, 93, 95, 98, 100, 103];
 SoundEngine.PARA = [91, 93, 95, 98, 100, 103];
 const Sound = new SoundEngine();

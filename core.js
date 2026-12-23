@@ -11,17 +11,18 @@ if (TEST && params.has('still')) document.body.classList.add('notrans'); // то
 /* ============ Telegram (безопасная обёртка) ============ */
 const tg = (window.Telegram && window.Telegram.WebApp) || null;
 const safe = fn => { try { return fn(); } catch (e) { return undefined; } };
+// возможности Bot API зависят от версии клиента: не зовём неподдерживаемое (иначе SDK спамит предупреждениями в консоль)
+const tgVer = v => !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v));
 const H = {
-  impact: s => safe(() => tg.HapticFeedback.impactOccurred(s)),
-  notify: t => safe(() => tg.HapticFeedback.notificationOccurred(t)),
-  select: () => safe(() => tg.HapticFeedback.selectionChanged())
+  impact: s => { if (tgVer('6.1')) safe(() => tg.HapticFeedback.impactOccurred(s)); },
+  notify: t => { if (tgVer('6.1')) safe(() => tg.HapticFeedback.notificationOccurred(t)); },
+  select: () => { if (tgVer('6.1')) safe(() => tg.HapticFeedback.selectionChanged()); }
 };
 function setChrome(color) {
-  safe(() => tg.setHeaderColor(color));
-  safe(() => tg.setBackgroundColor(color));
-  safe(() => tg.setBottomBarColor(color));
+  if (tgVer('6.1')) { safe(() => tg.setHeaderColor(color)); safe(() => tg.setBackgroundColor(color)); }
+  if (tgVer('7.10')) safe(() => tg.setBottomBarColor(color));
 }
-safe(() => { tg.ready(); tg.expand(); tg.disableVerticalSwipes(); });
+safe(() => { tg.ready(); tg.expand(); if (tgVer('7.7')) tg.disableVerticalSwipes(); });
 setChrome('#0d1117');
 
 /* ============ Абсолютное время (по заголовку Date сервера) ============ */
@@ -102,6 +103,22 @@ const FX = (() => {
   return { burst };
 })();
 
+/* ============ Параллакс фона: 4 слоя с разной амплитудой, сглаживание gsap.quickTo ============
+   pointermove (десктоп/палец) + deviceorientation (наклон телефона). Слои: небо #bg → звёзды #stars → туман #fog → светлячки #fx */
+const Parallax = (() => {
+  if (!window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches) return {};
+  const L = [['#bg', 5], ['#stars', 12], ['#fog', 22], ['#fx', 34]].map(([s, a]) => {
+    const el = $(s); return { a, x: gsap.quickTo(el, 'x', { duration: 1.4, ease: 'power3.out' }), y: gsap.quickTo(el, 'y', { duration: 1.4, ease: 'power3.out' }) };
+  });
+  const move = (nx, ny) => L.forEach(l => { l.x(-nx * l.a); l.y(-ny * l.a); }); // nx, ny ∈ [-1, 1]
+  addEventListener('pointermove', e => move(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1), { passive: true });
+  addEventListener('deviceorientation', e => {
+    if (e.gamma == null || e.beta == null) return;
+    move(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 30)));
+  }, { passive: true });
+  return {};
+})();
+
 /* ============ Звук: см. sound.js (const Sound) ============ */
 
 /* ============ Экраны ============ */
@@ -109,7 +126,7 @@ const screens = { 1: '#s-wait', 2: '#s-ice', 3: '#s-dice', 4: '#s-env', 5: '#s-l
 let current = 0;
 function show(n) {
   current = n;
-  Sound.scene(n);
+  // фоновой музыки нет: звуки — только эффекты (sound.js)
   for (const k in screens) $(screens[k]).classList.toggle('active', +k === n);
   if (n < 5) { document.body.classList.remove('paper'); setChrome('#0d1117'); }
   else { document.body.classList.add('paper'); setChrome('#FAF7F2'); }
