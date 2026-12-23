@@ -280,6 +280,11 @@ class SoundEngine {
     // 3. крошки сургуча, всё тише
     [0.14, 0.23, 0.35, 0.52].forEach((d, i) => hit(b + d + Math.random() * 0.03, 'bandpass', 1100 + Math.random() * 900, 5, 0.3 - i * 0.055, 0.018));
   }
+  _fx_firefly() { // пойманный светлячок: тихие восходящие колокольчики и мягкий тёплый «вдох»
+    const t = this.ctx.currentTime;
+    [81, 85, 88, 93].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + i * 0.13, 0.05 - i * 0.006, 2.2, { wet: 0.7, ratio: 2, rvol: 0.15 }));
+    this._swell([57, 64, 69], t, 0.03, 0.5, 2.6, 1200);
+  }
   _fx_para() { // еле слышный воздушный перезвон при появлении абзаца
     const c = this.ctx, t = c.currentTime, P = SoundEngine.PARA, n = 2 + Math.floor(Math.random() * 2), i0 = Math.floor(Math.random() * P.length);
     for (let k = 0; k < n; k++) this._bell(SoundEngine.mtof(P[(i0 + k * 2) % P.length]), t + k * 0.11, 0.02 + Math.random() * 0.012, 2.4, { wet: 0.8, ratio: 2.76, rvol: 0.3 });

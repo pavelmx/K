@@ -8,7 +8,8 @@ body.paper{background:#FAF7F2}
 
 :root{--gold:#f5d28a;--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .25 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   --serif:"Cormorant Garamond","Iowan Old Style","Palatino Linotype",Georgia,serif;
-  --sans:"Montserrat",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+  --sans:"Montserrat",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --btn-font:italic 700 25px/1.2 var(--serif)}
 #bg{position:fixed;inset:-6%;will-change:transform;background:
   radial-gradient(120% 80% at 50% 0%,#1c2a44 0%,transparent 60%),
   radial-gradient(100% 70% at 50% 110%,#2a1b33 0%,transparent 65%),#0d1117;
@@ -36,11 +37,16 @@ body.paper #fx{opacity:0}
 .screen.active{opacity:1;visibility:visible;transition:opacity .9s ease,visibility 0s}
 .screen:not(.active){pointer-events:none}   /* растворяющийся экран не перехватывает касания у нового */
 h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:.005em}
-.btn{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:14px 36px;font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:.02em;
-  color:#3a2a10;background:linear-gradient(180deg,#ffe3a8,#f1b960);box-shadow:0 8px 28px rgba(245,190,100,.35),inset 0 1px 0 rgba(255,255,255,.6);
-  transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .4s ease;cursor:pointer}
-.btn:active{transform:scale(.96)}
-.btn[disabled]{opacity:.45;pointer-events:none}
+/* ---------- Единая стеклянная кнопка (все кнопки на тёмном фоне) ---------- */
+.gbtn{position:relative;appearance:none;-webkit-appearance:none;cursor:pointer;min-width:220px;height:60px;padding:0 34px;border-radius:999px;white-space:nowrap;
+  font:var(--btn-font);letter-spacing:.02em;color:#fff4d8;text-shadow:0 0 14px rgba(255,214,140,.75);
+  border:1px solid rgba(255,224,170,.42);background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 55%,rgba(255,200,120,.14));
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+  animation:btnGlow 2.8s ease-in-out infinite;transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .4s ease}
+.gbtn:active{transform:scale(.96)}
+.gbtn[disabled]{opacity:.45;pointer-events:none}
+@keyframes btnGlow{0%,100%{box-shadow:0 0 22px rgba(255,200,120,.26),inset 0 1px 0 rgba(255,255,255,.36),inset 0 0 18px rgba(255,200,120,.12)}
+  50%{box-shadow:0 0 40px rgba(255,200,120,.5),inset 0 1px 0 rgba(255,255,255,.36),inset 0 0 26px rgba(255,200,120,.22)}}
 
 /* ---------- Экран 1: ожидание ---------- */
 #timer{display:flex;gap:2px;align-items:center;margin:6px 0 34px;max-width:100%}
@@ -57,23 +63,12 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 #waitSub{font-family:var(--sans);font-weight:300;margin-top:18px;font-size:12px;letter-spacing:.06em;color:#d9cfb8;opacity:.75;text-align:center;min-height:18px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 #s-wait.ready #timer{display:none}
 #s-wait.ready #waitText{font-size:29px;margin-bottom:6px}
-#openIce{position:relative;appearance:none;-webkit-appearance:none;border:0;width:220px;height:60px;margin-top:26px;border-radius:30px;cursor:pointer;
-  font-family:var(--serif);font-style:italic;font-weight:700;font-size:26px;letter-spacing:.03em;color:#fff4d8;text-shadow:0 0 14px rgba(255,214,140,.8);
-  background:radial-gradient(120% 160% at 50% 0%,rgba(255,214,140,.22),rgba(255,160,100,.08) 70%);
-  box-shadow:0 0 26px rgba(255,200,120,.35),inset 0 0 22px rgba(255,200,120,.18);
-  opacity:0;visibility:hidden;transform:translateY(10px) scale(.94);
+#openIce{margin-top:26px;opacity:0;visibility:hidden;transform:translateY(10px) scale(.94);
   transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1),visibility 0s linear 1s}
-#s-wait.ready #openIce{opacity:1;visibility:visible;transform:none;transition:opacity 1s ease .3s,transform 1s cubic-bezier(.2,.8,.2,1) .3s,visibility 0s;animation:openGlow 2.8s ease-in-out 1.4s infinite}
-#openIce:active{transform:scale(.96)}
-#openIce span{position:relative}
-#openIce svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-#openIce rect{fill:none;stroke-linecap:round}
-#openIce .o-base{stroke:rgba(255,214,150,.28);stroke-width:1}
-#openIce .o-tail{stroke:rgba(255,200,120,.55);stroke-width:2;stroke-dasharray:16 84;animation:sparkRun 3.2s linear infinite;filter:blur(1.5px)}
-#openIce .o-spark{stroke:#fff;stroke-width:3;stroke-dasharray:2.2 97.8;animation:sparkRun 3.2s linear infinite;
-  filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 9px #ffd28a) drop-shadow(0 0 16px #ffb15c)}
-@keyframes sparkRun{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
-@keyframes openGlow{0%,100%{box-shadow:0 0 22px rgba(255,200,120,.3),inset 0 0 18px rgba(255,200,120,.14)}50%{box-shadow:0 0 44px rgba(255,200,120,.6),inset 0 0 28px rgba(255,200,120,.26)}}
+#s-wait.ready #openIce{opacity:1;visibility:visible;transform:none;transition:opacity 1s ease .3s,transform 1s cubic-bezier(.2,.8,.2,1) .3s,visibility 0s}
+#s-wait.ready #openIce:active{transform:scale(.96);transition:transform .2s ease}
+/* искра по контуру (рисует core.js); холст на 24px шире кнопки, чтобы свечение не обрезалось */
+#openSpark{position:absolute;left:-25px;top:-25px;width:268px;height:108px;pointer-events:none}
 
 /* ---------- Экран 2: лёд ---------- */
 #s-ice{padding:0;touch-action:none;transition:opacity .35s ease,visibility 0s linear .35s}
@@ -119,32 +114,22 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 #scene{z-index:1}
 #scene.gold ~ #halo{opacity:1;transform:scale(1);animation:haloBreath 3.2s ease-in-out 1.4s infinite}
 @keyframes haloBreath{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.72;transform:scale(1.07)}}
-#diceMsg{min-height:78px;max-width:330px;text-align:center;text-wrap:balance;font-family:var(--serif);font-weight:500;font-size:24px;line-height:1.4;color:#f3e4c2;
+#diceMsg{min-height:78px;max-width:330px;text-align:center;text-wrap:balance;font-family:var(--serif);font-style:italic;font-weight:600;font-size:25px;line-height:1.4;color:#f3e4c2;
   margin-bottom:18px;transition:opacity 1.2s ease;text-shadow:0 0 22px rgba(245,210,138,.35)}
-#diceMsg.win{font-size:28px;font-style:italic;font-weight:600;color:#ffe9b8}
-#shakeHint{font-family:var(--sans);font-weight:300;font-size:11px;letter-spacing:.08em;opacity:.45;margin-top:16px;height:16px;transition:opacity .6s ease}
+#diceMsg.win{font-size:28px;color:#ffe9b8}
+#shakeHint{font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.06em;opacity:.45;margin-top:16px;height:16px;transition:opacity .6s ease}
 #diceActions{position:relative;width:min(100%,320px);height:62px;flex:none}
-#diceActions .btn,#diceActions .glass{position:absolute;left:50%;top:50%;translate:-50% -50%;white-space:nowrap}
-/* стеклянная кнопка «Забрать письмо» */
-.glass{appearance:none;-webkit-appearance:none;overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:15px 36px;
-  font-family:var(--serif);font-style:italic;font-weight:700;font-size:25px;letter-spacing:.02em;color:#fff7e2;text-shadow:0 0 14px rgba(255,214,140,.7);
-  background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.07) 55%,rgba(255,214,150,.18));
-  -webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);
-  box-shadow:0 10px 34px rgba(0,0,0,.3),0 0 30px rgba(255,200,120,.28),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,214,150,.28);
-  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(14px) scale(.96);
+#diceActions .gbtn{position:absolute;left:50%;top:50%;translate:-50% -50%}
+/* «Забрать» проявляется только после шестёрки */
+.glass{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(14px) scale(.96);
   transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1),visibility 0s linear 1s}
-.glass::before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:38%;pointer-events:none;transform:skewX(-20deg);
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.42),transparent)}
-.glass.show{opacity:1;visibility:visible;pointer-events:auto;transform:none;animation:glassGlow 2.8s ease-in-out 1s infinite;
+.glass.show{opacity:1;visibility:visible;pointer-events:auto;transform:none;
   transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1),visibility 0s}
-.glass.show::before{animation:glassShine 3.6s ease-in-out 1.2s infinite}
 .glass.show:active{transform:scale(.96);transition:transform .2s ease}
-@keyframes glassShine{0%{left:-60%}55%,100%{left:130%}}
-@keyframes glassGlow{0%,100%{box-shadow:0 10px 34px rgba(0,0,0,.3),0 0 24px rgba(255,200,120,.22),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,214,150,.28)}
-  50%{box-shadow:0 10px 34px rgba(0,0,0,.3),0 0 46px rgba(255,200,120,.5),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,214,150,.28)}}
 
 /* ---------- Экран 4: конверт ---------- */
 #s-env{perspective:1100px}
+#s-env.instant *{transition:none!important}   /* мгновенный сброс в env.js */
 #envWrap{position:relative;width:min(78vw,330px);aspect-ratio:3/2;transform-style:preserve-3d;
   transition:transform 1.4s cubic-bezier(.4,0,.2,1),translate 1.2s ease,opacity 1s ease,filter 1s ease;animation:floaty 4s ease-in-out infinite}
 @keyframes floaty{0%,100%{translate:0 -4px}50%{translate:0 6px}}
@@ -231,7 +216,7 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 #envWrap.cracked #seal .shard{animation:shard .95s cubic-bezier(.2,.7,.3,1) .22s forwards}
 @keyframes shard{0%{opacity:1;transform:translate(0,0) rotate(0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.25)}}
 
-#envHint{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#ecdcb8;text-align:center;
+#envHint{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.06em;color:#ecdcb8;text-align:center;
   animation:pulse 3s ease-in-out infinite;transition:opacity .5s ease}
 #s-env.opening #envHint{opacity:0;animation:none}
 
@@ -258,17 +243,18 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 .orn svg{width:14px;height:14px;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linejoin:round}
 #paras{width:100%}
 /* абзац проявляется как свежие чернила; прочитанные чуть мягче */
-#paras p{font-family:var(--serif);font-style:normal;font-weight:500;font-size:clamp(21px,5.8vw,24px);line-height:1.65;margin-bottom:26px;color:var(--ink);hyphens:auto;-webkit-hyphens:auto;text-align:left;
+#paras p{font-family:var(--serif);font-style:normal;font-weight:500;font-size:clamp(21px,5.8vw,24px);line-height:1.65;margin-bottom:26px;color:var(--ink);hyphens:manual;-webkit-hyphens:manual;text-align:justify;text-align-last:left;
   opacity:0;filter:blur(10px);transform:translateY(16px);
   transition:opacity 1.5s ease,filter 1.5s ease,transform 1.6s cubic-bezier(.2,.8,.2,1)}
 #paras p.in{opacity:1;filter:blur(0);transform:none}
-#paras p.read{opacity:.78}
-#paras p .w{opacity:0;transition:opacity 1s ease}
+#paras p.read{opacity:.66}
+#paras p.in:not(.read):not(.sign){-webkit-text-stroke:.25px currentColor}   /* текущий чуть плотнее, без сдвига строк */
+#paras p .w{white-space:nowrap;opacity:0;transition:opacity 1s ease}
 #paras p.in .w{opacity:1}
 #paras p .cap{float:left;font-family:var(--serif);font-size:3.8em;font-weight:700;line-height:.82;padding:.06em .1em 0 0;color:var(--gold);font-style:italic;
   opacity:0;transition:opacity 1.2s ease .1s}
 #paras p.in .cap{opacity:1}
-#paras p.sign{text-align:right;font-style:italic;font-weight:600;color:var(--soft);font-size:clamp(27px,7.6vw,32px);line-height:1.2;margin-top:6px}
+#paras p.sign{text-align:right;font-style:italic;font-weight:600;color:var(--soft);font-size:clamp(27px,7.6vw,32px);line-height:1.2;margin-top:6px;text-wrap:balance}
 #spacer{height:150px;flex:none}
 /* золотая стрелка вместо текста; на последнем абзаце исчезает совсем */
 #next{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:68px;height:68px;margin-left:-34px;
@@ -283,13 +269,33 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
   opacity:0;transform:translateY(18px);transition:opacity 1.2s ease,transform 1.2s cubic-bezier(.2,.8,.2,1)}
 #reply.show{opacity:1;transform:none}
 #reply h3{font-family:var(--serif);font-style:italic;font-weight:600;font-size:30px;margin-bottom:8px;color:var(--ink)}
-.chip{width:100%;appearance:none;-webkit-appearance:none;border:1px solid rgba(176,138,74,.32);border-radius:18px;padding:14px 18px;font-size:20px;
-  font-family:var(--serif);font-weight:700;letter-spacing:.01em;color:var(--ink);background:rgba(255,255,255,.7);box-shadow:0 6px 18px rgba(120,90,40,.09);
+.chip{width:100%;appearance:none;-webkit-appearance:none;border:1px solid rgba(176,138,74,.32);border-radius:999px;min-height:60px;padding:12px 18px;cursor:pointer;
+  font:var(--btn-font);font-size:21px;letter-spacing:.01em;color:var(--ink);background:rgba(255,255,255,.7);box-shadow:0 6px 18px rgba(120,90,40,.09);
   transition:transform .25s cubic-bezier(.2,.8,.2,1),background .3s ease}
 .chip:active{transform:scale(.97);background:#f6ecd8}
 .chip.ghost{background:transparent;border-style:dashed;box-shadow:none}
 #again{margin-top:10px;background:none;border:0;font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.06em;color:var(--soft);text-decoration:underline;text-underline-offset:4px;padding:8px}
 #sent{font-family:var(--sans);font-weight:300;font-size:12px;letter-spacing:.04em;color:var(--soft);min-height:20px;text-align:center}
+#sent.done{font-family:var(--serif);font-style:italic;font-weight:700;font-size:24px;line-height:1.3;color:#6e531f}
+/* крупное уведомление после кнопки под письмом */
+#notice{position:fixed;z-index:55;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;cursor:pointer;
+  background:rgba(60,42,22,.24);opacity:0;visibility:hidden;transition:opacity .7s cubic-bezier(.4,0,.2,1),visibility 0s linear .7s}
+#notice.show{opacity:1;visibility:visible;transition:opacity .4s cubic-bezier(.2,.8,.2,1),visibility 0s}
+#notice .card{display:flex;flex-direction:column;align-items:center;width:min(100%,320px);padding:30px 24px 28px;border-radius:28px;text-align:center;
+  border:1px solid rgba(255,255,255,.85);background:linear-gradient(160deg,rgba(255,253,248,.94),rgba(250,238,214,.86));
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:0 24px 60px rgba(60,40,15,.32),inset 0 1px 0 #fff;
+  transform:translateY(22px) scale(.9);transition:transform .7s cubic-bezier(.4,0,.2,1)}
+#notice.show .card{transform:none;transition:transform .7s cubic-bezier(.2,1.5,.4,1)}
+#notice svg{width:76px;height:76px;margin-bottom:16px;overflow:visible;filter:drop-shadow(0 6px 10px rgba(90,10,20,.35))}
+#notice b{font-family:var(--serif);font-style:italic;font-weight:700;font-size:34px;line-height:1.15;color:#2C2A29}
+#notice span{margin-top:8px;font-family:var(--serif);font-weight:500;font-size:21px;line-height:1.35;color:#6b5a44}
+/* фраза из светлячка: слова проступают и тают (анимацию задаёт firefly.js) */
+#whisper{position:absolute;left:28px;right:28px;top:0;translate:0 -50%;margin:0 auto;max-width:340px;pointer-events:none;
+  font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(27px,7.6vw,32px);line-height:1.3;text-align:center;text-wrap:balance;
+  color:#ffe9b8;text-shadow:0 0 24px rgba(245,190,100,.55),0 2px 14px rgba(0,0,0,.8)}
+#whisper span{display:inline-block;opacity:0;will-change:transform,opacity}
+@media (prefers-reduced-motion:reduce){#notice .card{transform:none}}
 body.notrans *,body.notrans *::before,body.notrans *::after{transition:none!important;animation:none!important}
 /* ---------- Кнопка звука 🔊 / 🔇 ---------- */
 #sndBtn{position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;width:40px;height:40px;padding:0;border-radius:50%;

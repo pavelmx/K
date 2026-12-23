@@ -33,7 +33,13 @@ const Dice = (() => {
     LANDINGS.forEach(([t, s]) => later(() => H.impact(s), t));
   }
   const ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] }; // [rx, ry]
-  let rx = 0, ry = 0, step = 0, busy = false;
+  let rx = 0, ry = 0, step = 0, busy = false, plan = [];
+  // два случайных разных числа (кроме выигрышного), третьим — выигрышное
+  function makePlan() {
+    const rest = [1, 2, 3, 4, 5, 6].filter(n => n !== DICE_WIN);
+    const first = pick(rest);
+    return [first, pick(rest.filter(n => n !== first)), DICE_WIN];
+  }
   /* ----- поза кубика: твины с нелинейной кривой + лёгкое шевеление в простое ----- */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const TILT = { x: -20, y: 26, s: 1 };
@@ -95,14 +101,14 @@ const Dice = (() => {
     tween({ x: nx, y: ny }, LAND1); // вращение заканчивается к первому удару
   }
   async function roll() {
-    if (busy || step >= DICE_PLAN.length) return;
+    if (busy || step >= plan.length) return;
     busy = true; btn.disabled = true;
     Stats.hit('roll');
     msg.style.opacity = 0;
-    const face = DICE_PLAN[step];
+    const face = plan[step];
     spin(face); Sound.play('roll', LANDINGS.slice(0, 3).map(l => l[0])); throwCube(); // 3 глухих стука — ровно в моменты ударов
     await sleep(THROW_MS + 40);
-    const last = step === DICE_PLAN.length - 1;
+    const last = step === plan.length - 1;
     scene.classList.add('settled');
     if (last) { goldAt = performance.now(); tween({ tx: 0, ty: 0, s: 1.16, gold: 1 }, 1000); } else tween({ tx: -6, ty: 8, s: 1.12 }, 800);
     if (last) { H.notify('success'); scene.classList.add('gold'); FX.burst(innerWidth / 2, innerHeight * .4, 36); Sound.play('arpeggio'); }
@@ -174,7 +180,7 @@ const Dice = (() => {
     shadow.getAnimations && shadow.getAnimations().forEach(a => a.cancel());
     halo.getAnimations && halo.getAnimations().forEach(a => { if (a.constructor.name !== 'CSSAnimation') a.cancel(); });
     flying = false; title.style.opacity = '';
-    step = 0; busy = false; btn.disabled = false; btn.style.display = ''; openBtn.classList.remove('show'); hintEl.style.opacity = .45;
+    step = 0; plan = makePlan(); busy = false; btn.disabled = false; btn.style.display = ''; openBtn.classList.remove('show'); hintEl.style.opacity = .45;
     scene.classList.remove('gold', 'settled'); msg.classList.remove('win'); msg.textContent = ''; msg.style.opacity = 1;
     shakeStart();
     [title, btn, hintEl].forEach(el => el.getAnimations && el.getAnimations().forEach(a => a.cancel()));

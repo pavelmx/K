@@ -115,7 +115,10 @@ const Env = (() => {
   function arriveFrom(x, y) { pending = { x, y }; }   // конверт прилетает с места, где был кубик
   function reset() {
     opened = false; stopSpin(); drag = null; dragged = false; angle = 0; applyAngle(); peekT = setTimeout(peek, 2100);
+    // при повторном проходе конверт закрывается мгновенно: иначе переходы CSS играют назад и лист «залетает» в конверт
+    scr.classList.add('instant');
     scr.classList.remove('opening'); wrap.classList.remove('open', 'gone', 'cracked'); wrap.style.translate = ''; spinEl.style.rotate = '';
+    void wrap.offsetWidth; scr.classList.remove('instant');
     seal.classList.remove('nudge'); seal.querySelectorAll('.shard').forEach(n => n.remove());
     Paper.reset(); Paper.build(); paper.style.visibility = '';
     wrap.getAnimations && wrap.getAnimations().forEach(a => { if (a.constructor.name !== 'CSSAnimation') a.cancel(); });

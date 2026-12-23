@@ -24,7 +24,9 @@ const Letter = (() => {
     words.forEach((w, i) => {
       const s = document.createElement('span'); s.className = 'w'; s.textContent = w;
       s.style.transitionDelay = (Math.min(i, 46) * 34) + 'ms';
-      p.appendChild(s); p.appendChild(document.createTextNode(' '));
+      // неразрывный пробел: короткое слово не повисает в конце строки, тире не уезжает в начало следующей
+      const short = /^[а-яё]{1,2}$/i.test(w) && !(isFirst && i === 0);
+      p.appendChild(s); p.appendChild(document.createTextNode(short || words[i + 1] === '—' ? '\u00a0' : ' '));
     });
     return p;
   }
@@ -49,8 +51,20 @@ const Letter = (() => {
       }, 1500);
     }
   }
+  /* крупное уведомление по центру: держится NOTICE_MS и тает, тап закрывает раньше */
+  const notice = $('#notice'), NOTICE_MS = 2500;
+  let noticeT = 0;
+  function hideNotice() { clearTimeout(noticeT); notice.classList.remove('show'); }
+  function showNotice(head, sub) {
+    notice.querySelector('b').textContent = head;
+    notice.querySelector('span').textContent = sub;
+    notice.classList.add('show');
+    clearTimeout(noticeT); noticeT = setTimeout(hideNotice, NOTICE_MS);
+  }
+  notice.addEventListener('click', hideNotice);
   function reset() {
     timers.forEach(clearTimeout); timers = [];
+    hideNotice(); sent.classList.remove('done');
     idx = 0; busy = false; ready = false; box.innerHTML = ''; sent.textContent = '';
     reply.classList.remove('show'); reply.style.display = 'none'; nextEl.classList.remove('on');
     scr.classList.remove('intro'); sc.style.scrollBehavior = 'auto'; sc.scrollTop = 0; sc.style.scrollBehavior = '';
@@ -78,13 +92,16 @@ const Letter = (() => {
     H.notify('success');
     const label = 'Нажала «' + b.textContent.trim() + '»';
     if (i === 2) { Stats.send('💌 ' + label); await sleep(300); openChat(''); return; }
-    busy = true; sent.textContent = 'Отправляю...';
+    busy = true; sent.classList.remove('done'); sent.textContent = 'Отправляю…';
     const ok = await Stats.send('💌 ' + label);
-    if (ok) { sent.textContent = 'Отправлено ✨ Спасибо тебе!'; }
-    else {
-      sent.textContent = 'Открываю чат...';
+    if (ok) {
+      sent.textContent = 'Отправлено ✨'; sent.classList.add('done');
+      showNotice('Отправлено', 'Спасибо тебе!');
+    } else {
+      sent.textContent = 'Открываю чат…';
+      showNotice('Открываю чат…', 'Осталось нажать «Отправить»');
       safe(() => navigator.clipboard.writeText(REPLIES[i]));
-      await sleep(600); openChat(REPLIES[i]);
+      await sleep(1400); hideNotice(); openChat(REPLIES[i]);
     }
     busy = false;
   }

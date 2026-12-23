@@ -70,6 +70,37 @@ const FX = (() => {
       sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .6, life: 1, r: 1.5 + Math.random() * 2 });
     }
   }
+  /* «особенный» огонёк (firefly.js): один из золотых светится ярче, пульсирует и летает внутри свободной области box */
+  let glow = null; // {p, box, t0}
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function lure(box) {
+    if (!box) { glow = null; return; }
+    if (glow) { glow.box = box; return; }
+    const p = parts.find(q => q.c === '255,214,140') || parts[0];
+    glow = { p, box, t0: performance.now() };
+  }
+  // экранные координаты особенного огонька (с учётом сдвига параллакса)
+  function lurePos() {
+    if (!glow) return null;
+    const r = cv.getBoundingClientRect();
+    return { x: glow.p.x + r.left, y: glow.p.y + r.top };
+  }
+  function drawGlow(t, dt) {
+    const p = glow.p, b = glow.box, s = still ? 0 : t / 1000;
+    // плавно летит к точке, которая сама неспешно гуляет по области
+    const tx = (b.x0 + b.x1) / 2 + Math.sin(s * .42) * (b.x1 - b.x0) / 2;
+    const ty = (b.y0 + b.y1) / 2 + Math.sin(s * .67 + 1) * (b.y1 - b.y0) / 2;
+    const k = Math.min(1, .025 * dt);
+    p.x += (tx - p.x) * k; p.y += (ty - p.y) * k;
+    const pulse = still ? .5 : .5 + .5 * Math.sin(t / 420);
+    const show = Math.min(1, Math.max(0, (t - glow.t0) / 1500)); // разгорается постепенно
+    const R = 24 + 10 * pulse;
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+    g.addColorStop(0, `rgba(255,246,214,${(.8 + .2 * pulse) * show})`);
+    g.addColorStop(.18, `rgba(255,218,135,${(.55 + .25 * pulse) * show})`);
+    g.addColorStop(1, 'rgba(255,190,100,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.28); ctx.fill();
+  }
   let last = 0;
   function frame(t) {
     requestAnimationFrame(frame);
@@ -78,6 +109,7 @@ const FX = (() => {
     ctx.clearRect(0, 0, W, H_);
     ctx.globalCompositeOperation = 'lighter';
     for (const p of parts) {
+      if (glow && p === glow.p) continue; // особенный рисуется отдельно
       p.x += (p.vx + Math.sin(t / 2000 * p.sp + p.ph) * .12) * dt;
       p.y += p.vy * dt;
       if (p.y > H_ + 10) { p.y = -10; p.x = Math.random() * W; }
@@ -88,6 +120,7 @@ const FX = (() => {
       g.addColorStop(0, `rgba(${p.c},${a})`); g.addColorStop(1, `rgba(${p.c},0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5, 0, 6.28); ctx.fill();
     }
+    if (glow) drawGlow(t, dt);
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
       s.x += s.vx * dt; s.y += s.vy * dt; s.vy += .05 * dt; s.life -= .02 * dt;
@@ -100,7 +133,7 @@ const FX = (() => {
   }
   addEventListener('resize', resize);
   init(); requestAnimationFrame(frame);
-  return { burst };
+  return { burst, lure, lurePos };
 })();
 
 /* ============ Параллакс фона: 4 слоя с разной амплитудой, сглаживание gsap.quickTo ============
@@ -141,6 +174,63 @@ function toast(text) {
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
+/* ============ Искра по контуру кнопки «Открыть» ============ */
+const Spark = (() => {
+  const cv = $('#openSpark'), ctx = cv.getContext('2d');
+  const W = 268, Hc = 108, R = 29.5, X = 24.5, Y = 24.5, S = 219 - 2 * R; // S — прямой участок
+  const ARC = Math.PI * R, LEN = 2 * S + 2 * ARC, LOOP_MS = 3800, TAIL = 96, N = 48;
+  let raf = 0, embers = [], last = 0;
+  // точка на контуре-«таблетке» по пройденной длине (по часовой стрелке)
+  function at(d) {
+    d = ((d % LEN) + LEN) % LEN;
+    if (d < S) return [X + R + d, Y];
+    d -= S;
+    if (d < ARC) { const a = d / R - Math.PI / 2; return [X + R + S + Math.cos(a) * R, Y + R + Math.sin(a) * R]; }
+    d -= ARC;
+    if (d < S) return [X + R + S - d, Y + 2 * R];
+    const a = (d - S) / R + Math.PI / 2;
+    return [X + R + Math.cos(a) * R, Y + R + Math.sin(a) * R];
+  }
+  function glow(x, y, r, rgb, a) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.28); ctx.fill();
+  }
+  function frame(t) {
+    if (current !== 1) { raf = 0; return; }
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min((t - last) / 16.7 || 1, 3); last = t;
+    const head = (t % LOOP_MS) / LOOP_MS * LEN; // непрерывный цикл — линейно
+    ctx.clearRect(0, 0, W, Hc);
+    ctx.globalCompositeOperation = 'lighter';
+    // хвост: короткие отрезки, которые тают и утончаются к концу
+    for (let i = N - 1; i >= 0; i--) {
+      const k = 1 - i / N, a = at(head - (i + 1) * TAIL / N), b = at(head - i * TAIL / N);
+      ctx.strokeStyle = `rgba(255,${Math.round(170 + 70 * k)},${Math.round(90 + 130 * k)},${(k * k).toFixed(3)})`;
+      ctx.lineWidth = .4 + 1.6 * k;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    const [x, y] = at(head), tw = .75 + .25 * Math.sin(t / 70) * Math.sin(t / 113); // мерцание
+    glow(x, y, 16, '255,180,90', .5 * tw);
+    glow(x, y, 6, '255,240,205', .95);
+    ctx.lineWidth = .8; ctx.strokeStyle = `rgba(255,246,222,${.8 * tw})`; // лучики
+    const l = 9 * tw;
+    ctx.beginPath(); ctx.moveTo(x - l, y); ctx.lineTo(x + l, y); ctx.moveTo(x, y - l); ctx.lineTo(x, y + l); ctx.stroke();
+    // отлетающие крупинки
+    if (Math.random() < .22 * dt) embers.push({ x, y, vx: (Math.random() - .5) * .7, vy: (Math.random() - .5) * .7, life: 1 });
+    embers = embers.filter(e => (e.life -= .025 * dt) > 0);
+    for (const e of embers) { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += .012 * dt; glow(e.x, e.y, 2.4, '255,220,150', e.life); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function start() {
+    if (raf || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    cv.width = W * dpr; cv.height = Hc * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    embers = []; raf = requestAnimationFrame(frame);
+  }
+  return { start };
+})();
+
 /* ============ Экран 1: ожидание ============ */
 const Wait = (() => {
   let target = new Date(OPEN_AT).getTime();
@@ -148,7 +238,7 @@ const Wait = (() => {
   let timer = null;
   function sub(left) {
     const d = left / 864e5;
-    if (d > 3) return 'Ещё пара дней, и всё откроется';
+    if (d > 3) return 'Придётся подождать';
     if (d > 1) return 'Осталось всего пару дней';
     if (d > 0.25) return 'Уже совсем скоро';
     if (left > 36e5) return 'Последние часы ожидания';
@@ -161,6 +251,7 @@ const Wait = (() => {
     $('#waitText').innerHTML = 'Время пришло ✨<br>Проверим?';
     $('#waitSub').textContent = '';
     $('#s-wait').classList.add('ready');
+    Spark.start();
     H.notify('success');
   }
   let lastBuzz = 0;
