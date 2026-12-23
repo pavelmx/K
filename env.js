@@ -27,8 +27,57 @@ const Env = (() => {
     seal.classList.remove('nudge'); void seal.offsetWidth; seal.classList.add('nudge');
     clearTimeout(nudgeT); nudgeT = setTimeout(() => seal.classList.remove('nudge'), 650);
   }
+  /* ----- пасхалка: конверт крутится пальцем в 3D; на лицевой стороне — кому он ----- */
+  const spinEl = $('#envSpin'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let angle = 0, vel = 0, spinRaf = 0, drag = null, dragged = false, peekT = 0;
+  $('#envTo').textContent = ENVELOPE_TO;
+  const applyAngle = () => { spinEl.style.transform = angle ? `rotateY(${angle}deg)` : ''; };
+  const stopSpin = () => { cancelAnimationFrame(spinRaf); spinRaf = 0; clearTimeout(peekT); };
+  // доводим до ближайшей стороны (с учётом инерции) пружинистой кривой back.out
+  function settle(target, dur = 800) {
+    stopSpin();
+    const from = angle, t0 = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur), u = t - 1;
+      angle = from + (target - from) * (1 + u * u * (2.4 * u + 1.4));
+      applyAngle();
+      spinRaf = t < 1 ? requestAnimationFrame(step) : 0;
+      if (t >= 1) { angle = ((target % 360) + 360) % 360; applyAngle(); }
+    };
+    spinRaf = requestAnimationFrame(step);
+  }
+  // подсказка после прилёта: конверт чуть качнётся и покажет край другой стороны
+  function peek() {
+    if (opened || drag || calm || current !== 4 || !spinEl.animate) return;
+    spinEl.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(34deg)', offset: .4 }, { transform: 'rotateY(-6deg)', offset: .75 }, { transform: 'rotateY(0deg)' }],
+      { duration: 1500, easing: 'cubic-bezier(.45,.05,.35,1)' });
+  }
+  scr.addEventListener('pointerdown', e => {
+    if (opened || e.target.closest('#sndBtn')) return;
+    stopSpin(); dragged = false;
+    drag = { x: e.clientX, a: angle, lastX: e.clientX, t: performance.now() }; vel = 0;
+  });
+  addEventListener('pointermove', e => {
+    if (!drag || opened) return;
+    const dx = e.clientX - drag.x, now = performance.now();
+    if (!dragged && Math.abs(dx) < 8) return;          // мелкое дрожание — это всё ещё тап по печати
+    if (!dragged) { dragged = true; spinEl.getAnimations && spinEl.getAnimations().forEach(a => a.cancel()); H.select(); }
+    vel = (e.clientX - drag.lastX) / Math.max(8, now - drag.t); drag.lastX = e.clientX; drag.t = now;
+    angle = drag.a + dx * .6; applyAngle();
+  });
+  function release() {
+    if (!drag) return;
+    const flick = performance.now() - drag.t < 90 ? Math.max(-1.6, Math.min(1.6, vel)) * 130 : 0;
+    drag = null;
+    const target = Math.round((angle + flick) / 180) * 180;
+    if (target !== angle) { settle(target); if (dragged) { H.impact('light'); Sound.play('whoosh'); } }
+  }
+  addEventListener('pointerup', release); addEventListener('pointercancel', release);
+  const faceDown = () => Math.cos(angle * Math.PI / 180) < .9;   // печать не видна или конверт ещё крутится
+
   async function open() {
-    if (opened) return; opened = true;
+    if (opened || faceDown()) return; opened = true;
+    stopSpin(); spinEl.getAnimations && spinEl.getAnimations().forEach(a => a.cancel()); angle = 0; applyAngle();
     // 1. печать трескается и растворяется
     H.impact('heavy'); Sound.play('paper');
     mkShards();
@@ -72,7 +121,8 @@ const Env = (() => {
   let pending = null;
   function arriveFrom(x, y) { pending = { x, y }; }   // конверт прилетает с места, где был кубик
   function reset() {
-    opened = false; scr.classList.remove('opening'); wrap.classList.remove('open', 'gone', 'cracked'); wrap.style.translate = '';
+    opened = false; stopSpin(); drag = null; dragged = false; angle = 0; applyAngle(); peekT = setTimeout(peek, 2100);
+    scr.classList.remove('opening'); wrap.classList.remove('open', 'gone', 'cracked'); wrap.style.translate = '';
     seal.classList.remove('nudge'); seal.querySelectorAll('.shard').forEach(n => n.remove());
     sheet.classList.remove('on', 'full'); sheet.removeAttribute('style'); paper.style.visibility = '';
     wrap.getAnimations && wrap.getAnimations().forEach(a => { if (a.constructor.name !== 'CSSAnimation') a.cancel(); });
@@ -88,7 +138,11 @@ const Env = (() => {
     }
   }
   // открывает только касание печати; тап по остальному конверту лишь «подсказывает»
-  wrap.addEventListener('click', e => { if (e.target.closest('#seal')) open(); else nudge(); });
+  wrap.addEventListener('click', e => {
+    if (dragged) { dragged = false; return; }          // это был свайп, а не тап
+    if (faceDown()) return;
+    if (e.target.closest('#seal')) open(); else nudge();
+  });
   if (TEST && params.has('autoopen')) setTimeout(open, 1200); // только для проверки
   return { reset, arriveFrom };
 })();

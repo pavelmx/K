@@ -2,7 +2,6 @@
 /* ============ Звук: генеративный SoundEngine (Web Audio API, без внешних файлов) ============
    Публичный API:
      Sound.play(name, arg)   — эффекты: tap, crack, freeze, melt, roll, arpeggio, whoosh, paper, para
-      Sound.melt(p, holding)  — прогресс таяния 0..1 (гул нарастает, пока палец греет лёд)
      Sound.toggle()          — вкл/выкл (кнопка 🔊/🔇 в правом верхнем углу)
    Контекст создаётся и запускается при первом касании экрана (политика автоплея браузеров). */
 class SoundEngine {
@@ -11,7 +10,7 @@ class SoundEngine {
     if (!(window.AudioContext || window.webkitAudioContext)) this.enabled = false;
     this.ctx = null; this.muted = false;
     this._armed = false; this._swallow = 0; this._susT = 0;
-    this._drone = null; this._droneKill = 0; this._lastMelt = 0;
+    this._frost = null;
     this._noiseBuf = null;
     if (!this.enabled) return;
     try { this.muted = localStorage.getItem('k_mute') === '1'; } catch (e) { /* без хранилища */ }
@@ -173,40 +172,6 @@ class SoundEngine {
 
   }
 
-  melt(p, holding) {
-    const c = this.ctx; if (!c || c.state !== 'running') return;
-    if (!holding || p <= 0) { this._droneOff(); return; }   // выключение — без троттлинга, чтобы гул не «застрял»
-    const nw = performance.now(); if (nw - this._lastMelt < 50) return; this._lastMelt = nw;
-    this._droneOn(p);
-  }
-  _droneOn(p) { // нарастающий тёплый гул, пока палец греет лёд
-    const c = this.ctx, now = c.currentTime;
-    clearTimeout(this._droneKill); this._droneKill = 0;
-    if (!this._drone) {
-      const g = c.createGain(); g.gain.value = 0;
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = 300; f.connect(g);
-      const os = [['sine', 73.42, 0, 0.6], ['triangle', 146.83, 6, 0.2], ['triangle', 220, -5, 0.25]].map(([ty, fr, dt, v]) => {
-        const o = c.createOscillator(), og = c.createGain(); o.type = ty; o.frequency.value = fr; o.detune.value = dt; og.gain.value = v;
-        o.connect(og); og.connect(f); o.start(); return { o, base: fr };
-      });
-      this._route(g, 0.35);
-      this._drone = { g, f, os };
-    }
-    const d = this._drone, k = 1 + 0.4 * p;
-    d.os.forEach(x => x.o.frequency.setTargetAtTime(x.base * k, now, 0.2));
-    d.f.frequency.setTargetAtTime(260 + 900 * p, now, 0.2);
-    d.g.gain.setTargetAtTime(0.015 + 0.13 * p * p, now, 0.18);
-  }
-  _droneOff() {
-    const d = this._drone; if (!d || this._droneKill) return;
-    d.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
-    this._droneKill = setTimeout(() => {
-      d.os.forEach(x => { try { x.o.stop(); } catch (e) { /* уже остановлен */ } });
-      try { d.g.disconnect(); } catch (e) { /* ок */ }
-      this._drone = null; this._droneKill = 0;
-    }, 1500);
-  }
-
   /* ---------- эффекты ---------- */
   play(name, arg) {
     const c = this.ctx; if (!c || c.state !== 'running' || this.muted) return;
@@ -219,7 +184,6 @@ class SoundEngine {
     g.gain.setValueAtTime((0.05 + Math.random() * 0.08) * k, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.012 + Math.random() * 0.03);
     s.connect(f); f.connect(g); this._route(g, 0.15);
-    if (Math.random() < 0.3) this._bell(3000 + Math.random() * 3000, t, 0.012 * k, 0.08, { wet: 0.3 });
   }
   _knock(t, k) { // глухой стук кубика о стол
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
@@ -238,17 +202,31 @@ class SoundEngine {
     const t = this.ctx.currentTime, n = 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) this._crackAt(t + Math.random() * 0.1, 0.8 + (p || 0) * 0.6);
   }
-  _fx_freeze(dur) { // стеклянный звон кристаллов
-    const t = this.ctx.currentTime, d = dur || 1.6, n = Math.round(10 + d * 6);
-    for (let i = 0; i < n; i++) {
-      const tt = t + Math.random() * d;
-      this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), tt, 0.018 + Math.random() * 0.03, 0.7 + Math.random() * 0.9, { wet: 0.55, ratio: 2.76, rvol: 0.5 });
-      if (Math.random() < 0.5) this._crackAt(tt, 0.35);
+  _fx_freeze(dur) { // сухой хруст растущего инея: тихий шорох и мелкие щелчки, которые учащаются и затихают
+    const c = this.ctx, t = c.currentTime, d = dur || 1.8;
+    this.stopFreeze();
+    const bus = this._frost = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 5200; bus.connect(lp); this._route(lp, 0.08);
+    const grain = (tt, len, vol, type, freq, q, atk) => {
+      const s = this._noise(tt, len), f = c.createBiquadFilter(), g = c.createGain();
+      f.type = type; f.frequency.value = freq; f.Q.value = q;
+      this._shape(g, tt, vol, atk, len); s.connect(f); f.connect(g); g.connect(bus);
+    };
+    grain(t, d, 0.035, 'bandpass', 2400, 0.7, d * 0.55);                       // шорох
+    for (let x = 0; x < 1;) {
+      const dens = Math.sin(Math.PI * Math.min(0.95, x + 0.08));                // частота щелчков: растёт и спадает
+      grain(t + x * d, 0.014 + Math.random() * 0.022, (0.05 + Math.random() * 0.11) * (0.4 + 0.6 * dens), 'bandpass', 1300 + Math.random() * 2600, 3 + Math.random() * 4, 0.002);
+      x += (0.012 + Math.random() * 0.03) / (0.25 + dens);
     }
+  }
+  stopFreeze() { // палец снова на стекле — хруст сразу стихает
+    const b = this._frost; if (!b) return;
+    this._frost = null;
+    b.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.04);
+    setTimeout(() => b.disconnect(), 400);
   }
   _fx_melt() { // лёд растаял: осыпание корки + тёплое раскрытие
     const t = this.ctx.currentTime;
-    this._droneOff();
     for (let i = 0; i < 10; i++) this._crackAt(t + i * 0.045 + Math.random() * 0.03, 0.7 + Math.random() * 0.5);
     this._swell([50, 57, 62, 66, 69], t, 0.05, 0.5, 3.6, 1500);
     [74, 78, 81, 86].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + 0.12 + i * 0.11, 0.06, 2.8, { wet: 0.6, ratio: 4, rvol: 0.2 }));

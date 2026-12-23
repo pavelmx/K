@@ -34,6 +34,7 @@ body.paper #fx{opacity:0}
   padding:calc(env(safe-area-inset-top,0px) + 56px) 24px calc(env(safe-area-inset-bottom,0px) + 28px);
   opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
 .screen.active{opacity:1;visibility:visible;transition:opacity .9s ease,visibility 0s}
+.screen:not(.active){pointer-events:none}   /* растворяющийся экран не перехватывает касания у нового */
 h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:.005em}
 .btn{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:14px 36px;font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:.02em;
   color:#3a2a10;background:linear-gradient(180deg,#ffe3a8,#f1b960);box-shadow:0 8px 28px rgba(245,190,100,.35),inset 0 1px 0 rgba(255,255,255,.6);
@@ -82,18 +83,6 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
   -webkit-mask-image:radial-gradient(circle at var(--mx) var(--my),transparent calc(var(--mr) - 40px),#000 calc(var(--mr) + 70px));mask-image:radial-gradient(circle at var(--mx) var(--my),transparent calc(var(--mr) - 40px),#000 calc(var(--mr) + 70px))}
 #iceCv,#rimCv{position:absolute;inset:0;width:100%;height:100%}
 #rimCv{pointer-events:none}
-#heartWrap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:150px;height:150px;opacity:0;pointer-events:none;transition:opacity .6s ease}
-/* мягкая тёмная подложка под сердцем: на светлом инее белый контур иначе теряется */
-#heartWrap::before{content:"";position:absolute;inset:-34%;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,rgba(14,22,48,.62) 0%,rgba(14,22,48,.4) 42%,rgba(14,22,48,0) 70%)}
-#heartWrap svg{position:relative;width:100%;height:100%;overflow:visible;stroke-width:1.1;filter:drop-shadow(0 0 3px rgba(20,30,70,.8)) drop-shadow(0 0 10px rgba(255,235,190,.95)) drop-shadow(0 0 26px rgba(255,200,120,.7));animation:beat 2.6s ease-in-out infinite}
-@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-/* подсказка на светлом льду: тёмно-синий текст на стеклянной плашке (белый текст терялся на инее) */
-#iceHint{position:absolute;left:50%;top:calc(44% + 108px);translate:-50% 0;width:max-content;max-width:calc(100% - 48px);text-align:center;padding:10px 22px;border-radius:22px;
-  font-family:var(--sans);font-weight:500;font-size:13px;letter-spacing:.06em;line-height:1.6;
-  color:#f4f8ff;text-shadow:0 1px 6px rgba(8,14,34,.8);background:linear-gradient(180deg,rgba(18,28,60,.62),rgba(14,22,48,.72));border:1px solid rgba(255,255,255,.3);
-  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 8px 30px rgba(8,14,34,.45),0 0 44px 10px rgba(14,22,48,.35),inset 0 1px 0 rgba(255,255,255,.35);
-  opacity:0;pointer-events:none;transition:opacity .6s ease}
 #flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff,#ffe9b8 55%,#ffd28a);opacity:0;pointer-events:none;transition:opacity .5s ease}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translate(-50%,-220%);z-index:50;
   max-width:88%;padding:13px 22px;border-radius:18px;font-family:var(--sans);font-weight:400;font-size:13px;letter-spacing:.03em;line-height:1.5;text-align:center;color:#fff;
@@ -288,4 +277,16 @@ body.notrans *,body.notrans *::before,body.notrans *::after{transition:none!impo
 body.paper #sndBtn{border-color:rgba(90,60,30,.2);background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,.4) 60%,rgba(244,214,160,.35));
   box-shadow:0 4px 14px rgba(120,90,50,.18),inset 0 1px 0 rgba(255,255,255,.9)}
 .spark{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:40;
-  background:radial-gradient(circle,#fff,#ffd88a 60%,transparent 70%);box-shadow:0 0 10px #ffd88a}
+  background:radial-gradient(circle,#fff,#ffd88a 60%,transparent 70%);box-shadow:0 0 10px #ffd88a}/* пасхалка: вращение конверта и его лицевая сторона */
+#s-env{touch-action:none}
+#envSpin{position:absolute;inset:0;transform-style:preserve-3d}
+#envFront{position:absolute;inset:0;border-radius:8px;overflow:hidden;transform:rotateY(180deg) translateZ(1px);backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background:linear-gradient(160deg,#f6e8c8,#e3cd9e);box-shadow:0 22px 34px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.45),inset 0 0 34px rgba(150,110,50,.22)}
+#envTo{position:absolute;left:0;right:0;top:50%;text-align:center;font-family:"Caveat",cursive;font-weight:700;font-size:clamp(38px,12vw,52px);color:#4a2c22;transform:rotate(-3deg)}
+#envFront .stamp{position:absolute;top:9%;right:7%;width:17%;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(150deg,#b8333d,#7a1420);border:3px dotted #fbf1da;box-shadow:0 1px 4px rgba(60,30,0,.3)}
+#envFront .stamp svg{width:70%;fill:#f7d9c4}
+#envFront .postmark{position:absolute;top:13%;right:19%;width:20%;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(70,50,60,.55);
+  box-shadow:inset 0 0 0 4px transparent,inset 0 0 0 5px rgba(70,50,60,.35);display:flex;align-items:center;justify-content:center;transform:rotate(-14deg)}
+#envFront .postmark b{font-family:var(--sans);font-weight:500;font-size:11px;letter-spacing:.12em;color:rgba(70,50,60,.75)}
+#envWrap.open #envFront{display:none}

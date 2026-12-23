@@ -163,6 +163,7 @@ const Wait = (() => {
     $('#s-wait').classList.add('ready');
     H.notify('success');
   }
+  let lastBuzz = 0;
   function tick() {
     if (opened) return;
     const n = Clock.now();
@@ -176,6 +177,8 @@ const Wait = (() => {
     $('#t-m').textContent = pad(Math.floor(s % 3600 / 60));
     $('#t-s').textContent = pad(s % 60);
     $('#waitSub').textContent = sub(left);
+    // последние 10 секунд: толчок каждую секунду, на последних трёх сильнее
+    if (s <= 10 && s !== lastBuzz) { lastBuzz = s; H.impact(s <= 3 ? 'heavy' : 'light'); }
   }
   function start() {
     show(1); tick();

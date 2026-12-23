@@ -5,11 +5,11 @@
    считается на грубой сетке (GS px) и растягивается билинейно — резких линий нет. */
 const Ice = (() => {
   const scr = $('#s-ice'), cv = $('#iceCv'), rcv = $('#rimCv'), c = cv.getContext('2d'), rc = rcv.getContext('2d');
-  const heart = $('#heartWrap'), hint = $('#iceHint'), flash = $('#flash'), blurEl = $('#iceBlur'), warm = scr.querySelector('.warm');
+  const flash = $('#flash'), blurEl = $('#iceBlur');
   // центральный портретный кроп текстуры инея, уже подкрашенный в голубой иней (с альфой).
   // Пиксели картинки в коде не читаем: при открытии через file:// getImageData бросает SecurityError.
   const FROST_SRC = 'frost/frost-tint.webp';
-  const FREEZE_MS = 3000, REFREEZE_MS = 3400, GS = 4, TAU = Math.PI * 2;
+  const FREEZE_MS = 1800, REFREEZE_MS = 1800, CLOSE_MS = 300, WRITE_MS = 1800, GS = 4, TAU = Math.PI * 2;
   const mk = () => document.createElement('canvas');
   const fimg = mk(), fc = fimg.getContext('2d');       // подготовленный иней (cover + тонировка)
   const wk = mk(), wkc = wk.getContext('2d');          // тёплый отсвет × маска таяния
@@ -21,7 +21,10 @@ const Ice = (() => {
   let melt, nzA, nzB, lmd, wmd;
   let progress = 0, holding = false, raf = 0, lastT = 0, hapT = 0, done = false, ox = 0, oy = 0, lastToast = '', nowT = 0;
   let freeze = 1, freezeStart = 0, freezing = false, refreezing = false, growStart = 0, growFrac = 0, p0 = 0;
-  let dropT = 0, drops = [], steam = [];
+  let streams = 0, drops = [], steam = [];
+  let closing = null, writeT = 0;                      // быстрое затягивание старой проталины; время «письма пальцем»
+  const ink = mk(), ic = ink.getContext('2d');         // надпись пальцем по инею
+  const edge = mk(), ec = edge.getContext('2d');       // светлая кромка надписи
 
   const ease = f => -(Math.cos(Math.PI * f) - 1) / 2;
   const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -73,8 +76,8 @@ const Ice = (() => {
     W = innerWidth; Hh = innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pw = Math.round(W * dpr), ph = Math.round(Hh * dpr), k = W / 440;
     AMP = 95 * k; SOFT = 90 * k;
-    for (const n of [cv, rcv, fimg, wk, trail]) { n.width = pw; n.height = ph; }
-    for (const x of [c, rc, trc]) x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const n of [cv, rcv, fimg, wk, trail, ink, edge]) { n.width = pw; n.height = ph; }
+    for (const x of [c, rc, trc, ic]) x.setTransform(dpr, 0, 0, dpr, 0, 0);
     GW = Math.ceil(W / GS); GH = Math.ceil(Hh / GS);
     for (const n of [lm, wm]) { n.width = GW; n.height = GH; }
     lmd = lmc.createImageData(GW, GH); wmd = wmc.createImageData(GW, GH);
@@ -109,33 +112,44 @@ const Ice = (() => {
   /* ----- капли конденсата: редкие, стекают вниз от влажной кромки и оставляют дорожку ----- */
   let reachNow = 0;
   function clearLayers() { trc.clearRect(0, 0, W, Hh); }
-  function spawnDrop() {
-    if (drops.length > 8 || progress < .1) return;
-    for (let k = 0; k < 10; k++) {
-      let th = Math.random() * TAU; if (Math.sin(th) < -.3 && Math.random() < .7) th = -th; // чаще на нижней половине
-      const rr = reachNow + (Math.random() - .5) * AMP, x = ox + Math.cos(th) * rr, y = oy + Math.sin(th) * rr;
-      if (x < 12 || x > W - 12 || y < 12 || y > Hh - 12) continue;
-      const m = mAt(x, y); if (m < .25 || m > .8) continue;
-      drops.push({ x, y, px: x, py: y, r: 5 + Math.random() * 4, v: 0, vx: 0, vmax: .045 + Math.random() * .08, stick: 350 + Math.random() * 900 });
-      return;
+  const STREAM_AT = [.12, .2, .28, .37, .46, .56, .66], STREAM_ANG = [.5, .28, .72, .4, .82, .18, .6]; // доли прогресса и направления (нижняя дуга)
+  function spawnStream(k) {
+    const th = Math.PI * STREAM_ANG[k] + (Math.random() - .5) * .2, rr = reachNow + SOFT * (Math.random() * .4 - .1); // с самой кромки, чтобы прорезать иней
+    const x = Math.max(14, Math.min(W - 14, ox + Math.cos(th) * rr)), y = Math.max(14, Math.min(Hh - 90, oy + Math.sin(th) * rr));
+    drops.push({ x, y, pts: [{ x, y }], r: 6 + Math.random() * 3.5, v: .16, vx: 0, vmax: .3 + Math.random() * .14, stick: Math.random() * 160, ph: Math.random() * 6 });
+  }
+  const TAIL = 120;                                    // длина мокрого хвоста за каплей, px
+  /* хвост перерисовывается каждый кадр: бежит за каплей и растворяется к дальнему концу */
+  function drawTails() {
+    clearLayers(); trc.lineCap = trc.lineJoin = 'round';
+    for (const d of drops) {
+      const tail = d.pts[0];
+      if (d.y - tail.y < 2) continue;
+      const g = trc.createLinearGradient(0, tail.y, 0, d.y);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.6, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,.9)');
+      trc.strokeStyle = g; trc.lineWidth = Math.max(2.2, d.r * .75);
+      trc.beginPath(); trc.moveTo(tail.x, tail.y);
+      for (const q of d.pts) trc.lineTo(q.x, q.y);
+      trc.lineTo(d.x, d.y); trc.stroke();
     }
   }
   function stepDrops(dt) {
     for (let i = drops.length - 1; i >= 0; i--) {
-      const d = drops[i]; d.px = d.x; d.py = d.y;
+      const d = drops[i];
       if (d.stick > 0) { d.stick -= dt; d.r += .0006 * dt; }
       else {
         const f = dt / 16.7;
-        d.v = Math.min(d.vmax, d.v + .00016 * dt);
-        d.vx += (Math.random() - .5) * .0016 * dt; d.vx = Math.max(-.03, Math.min(.03, d.vx)) * Math.pow(.985, f);
+        d.v = Math.min(d.vmax, d.v + .0008 * dt);
+        d.vx += (Math.random() - .5) * .004 * dt; d.vx = Math.max(-.05, Math.min(.05, d.vx)) * Math.pow(.98, f);
         if (Math.random() < .005 * f) d.v = Math.min(d.vmax * 1.4, d.v + .02 + Math.random() * .03);
         if (Math.random() < .004 * f) { d.stick = 120 + Math.random() * 450; d.v *= .15; d.vx *= .3; }
-        d.y += d.v * dt; d.x += d.vx * dt;
-        d.r = Math.max(3, d.r - d.v * dt * .002);
-        trc.lineCap = 'round'; trc.strokeStyle = 'rgba(255,255,255,.5)'; trc.lineWidth = Math.max(1.4, d.r * .55);
-        trc.beginPath(); trc.moveTo(d.px, d.py); trc.lineTo(d.x, d.y); trc.stroke();
+        d.y += d.v * dt; d.x += (d.vx + (Math.sin(d.y / 31 + d.ph) * .18 + Math.sin(d.y / 11.3 + d.ph * 2.7) * .14) * d.v) * dt; // извилистый, неровный путь
+        d.r = Math.max(3.5, d.r - d.v * dt * .001);
+        const last = d.pts[d.pts.length - 1];
+        if (d.y - last.y >= 3) d.pts.push({ x: d.x, y: d.y });
+        while (d.pts.length > 1 && d.y - d.pts[0].y > TAIL) d.pts.shift();
       }
-      if (d.y > Hh + 20) drops.splice(i, 1);
+      if (d.y > Hh + TAIL) drops.splice(i, 1);          // хвост успевает убежать за край
     }
   }
   function drawDrops(ctx, a) {
@@ -169,6 +183,36 @@ const Ice = (() => {
     }
   }
 
+  /* ----- надпись пальцем: сердечко штрихом, затем слова слева направо; сквозь линии видна ночь ----- */
+  const HEART_D = 'M12 21C5 15.5 2 12 2 8.5 2 5.5 4.3 3.5 7 3.5c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.7 0 5 2 5 5C22 12 19 15.5 12 21z';
+  const heartPath = new Path2D(HEART_D);
+  const heartLen = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', HEART_D); return safe(() => p.getTotalLength()) || 64; })();
+  function drawInk(a) {
+    const w = writeT / WRITE_MS;
+    if (a <= 0 || w <= 0) return;
+    const k = W / 440, cx = W / 2, cy = Hh * .43, s = 7.6 * k;
+    ic.clearRect(0, 0, W, Hh);
+    ic.strokeStyle = ic.fillStyle = '#fff'; ic.lineCap = ic.lineJoin = 'round';
+    ic.shadowColor = 'rgba(255,255,255,.9)'; ic.shadowBlur = 5 * dpr;     // мягкий талый край
+    ic.save(); ic.translate(cx - 12 * s, cy - 12 * s); ic.scale(s, s);
+    ic.lineWidth = 11 * k / s; ic.setLineDash([heartLen * ease(clamp01(w / .5)), heartLen * 2]); ic.stroke(heartPath);
+    ic.restore();
+    const tw = ease(clamp01((w - .45) / .55));
+    if (tw > 0) {
+      ic.save(); ic.font = '700 ' + Math.round(62 * k) + 'px Caveat, cursive'; ic.textAlign = 'center'; ic.textBaseline = 'middle';
+      const half = ic.measureText(ICE_WORDS).width / 2 + 10, ty = cy + 122 * k;
+      ic.beginPath(); ic.rect(cx - half, ty - 60 * k, half * 2 * tw, 120 * k); ic.clip();
+      ic.translate(cx, ty); ic.rotate(-.04);
+      ic.lineWidth = 2 * k; ic.strokeText(ICE_WORDS, 0, 0); ic.fillText(ICE_WORDS, 0, 0);
+      ic.restore();
+    }
+    ec.clearRect(0, 0, edge.width, edge.height); ec.drawImage(ink, 0, 1.8 * dpr);
+    ec.globalCompositeOperation = 'destination-out'; ec.drawImage(ink, 0, 0); ec.globalCompositeOperation = 'source-over';
+    c.globalCompositeOperation = 'destination-out'; c.globalAlpha = .93 * a; c.drawImage(ink, 0, 0, W, Hh);
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    rc.globalAlpha = .9 * a; rc.drawImage(edge, 0, 0, W, Hh); rc.globalAlpha = 1;
+  }
+
   /* ----- кадр ----- */
   function paint(t, p, intro) {
     if (!built) build();
@@ -179,57 +223,73 @@ const Ice = (() => {
     reachNow = -SOFT + p * (maxT() + 2 * SOFT);
     if (p > 0) {
       computeMask(p);
+      drawTails();
       c.globalCompositeOperation = 'destination-out'; c.drawImage(lm, 0, 0, W, Hh);              // иней тает облаком
-      c.globalAlpha = .6 * wet; c.drawImage(trail, 0, 0, W, Hh); c.globalAlpha = 1;               // дорожки капель
+      c.globalAlpha = .8 * wet; c.drawImage(trail, 0, 0, W, Hh); c.globalAlpha = 1;               // дорожки капель
       c.globalCompositeOperation = 'source-over';
       if (!intro) drawGlow(wet * Math.min(1, p * 5));
-      rc.globalAlpha = wet; rc.drawImage(wm, 0, 0, W, Hh); rc.globalAlpha = 1;                    // мокрая полупрозрачная кромка
+      rc.globalAlpha = wet; rc.drawImage(wm, 0, 0, W, Hh); rc.globalAlpha = .2 * wet; rc.drawImage(trail, 0, 0, W, Hh); rc.globalAlpha = 1; // мокрая кромка и блеск воды в ручейках
     }
     blurEl.style.setProperty('--mr', Math.max(0, reachNow) + 'px');
     if (drops.length || steam.length) { drawSteam(rc); drawDrops(rc, wet); }
-    const o = clamp01((freeze - .6) / .4) * Math.max(0, 1 - progress * 2.2);
-    heart.style.opacity = hint.style.opacity = o;
+    drawInk(Math.max(0, 1 - progress * 2.2));
   }
   function frame(t) { paint(t, freezing ? 1 - ease(freeze) : progress, freezing); }
   function loop(t) {
     if (done) return;
-    const dt = Math.min(t - lastT, 50); lastT = t; nowT = t;
-    if (freezing) { freeze = Math.min(1, (t - freezeStart) / FREEZE_MS); if (freeze >= 1) freezing = false; }
-    else if (refreezing) {
+    const dt = Math.max(0, Math.min(t - lastT, 50)); lastT = t; nowT = t;
+    if (freezing) { freeze = clamp01((t - freezeStart) / FREEZE_MS); if (freeze >= 1) freezing = false; }
+    if ((!freezing || freeze > .6) && writeT < WRITE_MS) writeT = Math.min(WRITE_MS, writeT + dt);
+    if (closing) {                       // палец в новом месте: старая проталина быстро затягивается
+      const f = clamp01((t - closing.t0) / CLOSE_MS);
+      progress = closing.from * (1 - ease(f));
+      stepDrops(dt); stepSteam(dt);
+      if (f >= 1) { setOrigin(closing.x, closing.y); closing = null; wipe(); }
+    } else if (refreezing) {
       growFrac = clamp01((t - growStart) / REFREEZE_MS);
       stepDrops(dt); stepSteam(dt);
       progress = p0 * (1 - ease(growFrac));
-      if (growFrac >= 1) { refreezing = false; progress = 0; drops = []; steam = []; clearLayers(); }
+      if (growFrac >= 1) { refreezing = false; wipe(); }
     } else if (holding) {
       progress = Math.min(1, progress + dt / HOLD_MS);
       hapT += dt;
       if (hapT >= 180) { hapT = 0; H.impact('light'); Sound.play('crack', progress); }
-      dropT -= dt; if (dropT <= 0) { dropT = 700 + Math.random() * 1100; spawnDrop(); }
+      while (streams < STREAM_AT.length && progress >= STREAM_AT[streams]) spawnStream(streams++);
       stepDrops(dt); stepSteam(dt);
       if (progress >= 1) { frame(t); finish(); return; }
     } else if (drops.length || steam.length) { stepDrops(dt); stepSteam(dt); }
     frame(t);
-    Sound.melt(progress, holding);
-    raf = (freezing || holding || refreezing || progress > 0 || drops.length || steam.length) ? requestAnimationFrame(loop) : 0;
+    raf = (freezing || holding || refreezing || closing || progress > 0 || writeT < WRITE_MS || drops.length || steam.length) ? requestAnimationFrame(loop) : 0;
   }
   function kick() { if (!raf && !done) { lastT = performance.now(); raf = requestAnimationFrame(loop); } }
+  function wipe() { progress = 0; streams = 0; drops = []; steam = []; clearLayers(); }
+  function setOrigin(x, y) { ox = x; oy = y; blurEl.style.setProperty('--mx', x + 'px'); blurEl.style.setProperty('--my', y + 'px'); }
+  /* нажимать можно в любой момент: на том же месте таяние продолжается, в другом — старая проталина затягивается за 0.3 с */
   function down(e) {
-    if (done || freezing || refreezing) return;
+    if (done) return;
     if (e.cancelable) e.preventDefault();
-    const p = e.touches ? e.touches[0] : e;
-    if (progress < 0.02) { ox = p.clientX; oy = p.clientY; blurEl.style.setProperty('--mx', ox + 'px'); blurEl.style.setProperty('--my', oy + 'px'); }
-    holding = true; hapT = 180; kick();
+    const p = e.touches ? e.touches[0] : e, x = p.clientX, y = p.clientY;
+    holding = true; hapT = 180;
+    Sound.stopFreeze();
+    if (closing) { closing.x = x; closing.y = y; kick(); return; }
+    const intro = freezing;
+    if (intro) { progress = 1 - ease(freeze); freezing = false; freeze = 1; }
+    const same = !intro && Math.hypot(x - ox, y - oy) < Math.max(90, reachNow * .7);
+    refreezing = false;
+    if (progress < .02) { setOrigin(x, y); wipe(); }
+    else if (!same) closing = { from: progress, t0: performance.now(), x, y };
+    kick();
   }
   function up() {
     if (!holding || done) return;
     holding = false;
-    if (progress > 0.02 && progress < 1) {
+    if (!closing && progress > .02 && progress < 1) {
       H.notify('warning');
       let t; do { t = pick(TOASTS); } while (t === lastToast && TOASTS.length > 1);
       lastToast = t; toast(t);
       Sound.play('freeze', REFREEZE_MS / 1000);
       refreezing = true; growStart = performance.now(); growFrac = 0; p0 = progress;
-    } else { progress = 0; clearLayers(); drops = []; steam = []; }
+    } else if (!closing) wipe();
     kick();
   }
   async function finish() {
@@ -243,18 +303,15 @@ const Ice = (() => {
     flash.style.opacity = 0;
   }
   function reset() {
-    done = false; holding = false; progress = 0; refreezing = false; drops = []; steam = [];
+    done = false; holding = false; refreezing = false; closing = null; writeT = 0;
     if (!built) build();
-    clearLayers(); ox = W / 2; oy = Hh * .46;
-    blurEl.style.setProperty('--mx', ox + 'px'); blurEl.style.setProperty('--my', oy + 'px');
+    wipe(); setOrigin(W / 2, Hh * .46);
     flash.style.opacity = 0;
-    heart.style.transition = hint.style.transition = 'none'; heart.style.opacity = hint.style.opacity = 0; // без «вспышки» сердца до заморозки
-    void heart.offsetWidth; heart.style.transition = hint.style.transition = '';
     cancelAnimationFrame(raf); raf = 0;
     if (TEST && params.has('still')) { // только для проверки: сразу замёрзший экран, ?p=0..1 — степень таяния
-      freeze = 1; freezing = false; progress = parseFloat(params.get('p')) || 0;
+      freeze = 1; freezing = false; writeT = WRITE_MS; progress = parseFloat(params.get('p')) || 0;
       paint(1000, progress, false);
-      for (let i = 0; i < 500 && progress > 0; i++) { if (i % 50 === 0) spawnDrop(); stepDrops(16); }
+      for (let i = 0; i < 500 && progress > 0; i++) { if (i % 60 === 0 && streams < 7) spawnStream(streams++); stepDrops(16); }
       paint(1000, progress, false); return;
     }
     freeze = 0; freezing = true; freezeStart = performance.now();
@@ -264,6 +321,7 @@ const Ice = (() => {
   }
   img.onload = () => { imgOk = true; built = false; if (current === 2 && !raf) { build(); frame(performance.now()); } };
   img.src = FROST_SRC;
+  safe(() => document.fonts.load('700 40px Caveat', ICE_WORDS));   // рукописный шрифт нужен холсту заранее
   scr.addEventListener('touchstart', down, { passive: false });
   scr.addEventListener('touchend', up); scr.addEventListener('touchcancel', up);
   scr.addEventListener('mousedown', down);
