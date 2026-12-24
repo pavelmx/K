@@ -50,16 +50,16 @@ const Firefly = (() => {
       line.appendChild(s);
       return s;
     });
-    const dy = calm ? 0 : 1, blur = calm ? 0 : 1;
+    const dy = calm ? 0 : 1; // без filter: blur — он обрезает свечение по рамке слова
     words.forEach((s, i) => s.animate([
-      { opacity: 0, transform: `translateY(${18 * dy}px) scale(${1 - .15 * dy})`, filter: `blur(${10 * blur}px)` },
-      { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0px)' }
+      { opacity: 0, transform: `translateY(${18 * dy}px) scale(${1 - .15 * dy})` },
+      { opacity: 1, transform: 'translateY(0) scale(1)' }
     ], { duration: 900, delay: 150 + i * 110, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }));
     later(() => {
       words.forEach((s, i) => {
         s.animate([
-          { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0px)' },
-          { opacity: 0, transform: `translateY(${-28 * dy}px) scale(${1 + .08 * dy})`, filter: `blur(${12 * blur}px)` }
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+          { opacity: 0, transform: `translateY(${-28 * dy}px) scale(${1 + .08 * dy})` }
         ], { duration: MELT, delay: i * 90, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' });
         if (!calm) later(() => { const r = s.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 4); }, i * 90 + 250);
       });
@@ -80,7 +80,8 @@ const Firefly = (() => {
   }
   // фаза захвата на #app: пойманный тап не доходит до обычного «тапа по экрану» (искры и перезвон)
   $('#app').addEventListener('pointerdown', e => {
-    if (current !== 1 || !scr.contains(e.target) || e.target.closest('#openIce')) return;
+    // во время пасхалки огонёк не ловится: иначе он съедает тап из серии и его фраза наезжает на чужую
+    if (current !== 1 || Eggs.busy() || !scr.contains(e.target) || e.target.closest('#openIce')) return;
     const p = FX.lurePos();
     if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > HIT) return;
     e.stopPropagation();

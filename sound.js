@@ -1,5 +1,5 @@
 'use strict';
-/* ============ Звук: генеративный SoundEngine (Web Audio API, без внешних файлов) ============
+/* ============ Звук: генеративный SoundEngine (Web Audio API; из файла — только мурчание) ============
    Публичный API:
      Sound.play(name, arg)   — эффекты: tap, crack, freeze, melt, roll, arpeggio, whoosh, seal, para
      Sound.toggle()          — вкл/выкл (кнопка 🔊/🔇 в правом верхнем углу)
@@ -62,7 +62,9 @@ class SoundEngine {
       const g2 = c.createGain(); this._shape(g2, t, vol * (o.rvol || 0.3), 0.003, dur * 0.35);
       const b = c.createOscillator(); b.type = 'sine'; b.frequency.value = f * o.ratio; b.connect(g2); g2.connect(g); b.start(t); b.stop(t + dur * 0.4 + 0.05);
     }
-    this._route(g, o.wet == null ? 0.4 : o.wet);
+    const wet = o.wet == null ? 0.4 : o.wet;
+    if (!o.bus) { this._route(g, wet); return; }
+    const w = c.createGain(); w.gain.value = wet; g.connect(o.bus[0]); g.connect(w); w.connect(o.bus[1]);
   }
   // мягкий «вдох» аккорда (треугольные волны через lowpass)
   _swell(midis, t, vol, up, dur, cut) {
@@ -169,7 +171,7 @@ class SoundEngine {
     const sr = c.createConvolver(); sr.buffer = ir;
     const srg = c.createGain(); srg.gain.value = 0.55;
     this.sfxWet.connect(sr); sr.connect(srg); srg.connect(this.master);
-
+    this._loadPurr(); // заранее, чтобы к пасхалке запись уже была готова
   }
 
   /* ---------- эффекты ---------- */
@@ -287,12 +289,162 @@ class SoundEngine {
     f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(1100, t + d * 0.35);
     f.frequency.exponentialRampToValueAtTime(500, t + d * 0.6); f.frequency.exponentialRampToValueAtTime(850, t + d * 0.8);
     f.frequency.exponentialRampToValueAtTime(300, t + d);
-    this._shape(g, t, 0.11, 0.7, d); s.connect(f); f.connect(g); this._route(g, 0.25);
-    for (let i = 0; i < 12; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.15 + i * (d - 1.2) / 12 + Math.random() * 0.12, 0.022, 1.1, { wet: 0.6, ratio: 2.76, rvol: 0.3 });
+    // своя шина (сухая и в реверберацию), чтобы метель можно было плавно заглушить целиком
+    const dry = c.createGain(), wet = c.createGain();
+    dry.connect(this.sfx); wet.connect(this.sfxWet);
+    this._storm = [dry, wet];
+    const send = (node, to, v) => { const k = c.createGain(); k.gain.value = v; node.connect(k); k.connect(to); };
+    this._shape(g, t, 0.11, 0.7, d); s.connect(f); f.connect(g); g.connect(dry); send(g, wet, 0.25);
+    for (let i = 0; i < 12; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.15 + i * (d - 1.2) / 12 + Math.random() * 0.12, 0.022, 1.1, { bus: [dry, wet], wet: 0.6, ratio: 2.76, rvol: 0.3 });
   }
-  _fx_drip(sec) { // снег тает: редкие мягкие капли
+  stopBlizzard(sec) {
+    const bus = this._storm; if (!bus) return;
+    this._storm = null;
+    const t = this.ctx.currentTime;
+    bus.forEach(b => { b.gain.setValueAtTime(1, t); b.gain.exponentialRampToValueAtTime(0.0001, t + sec); });
+  }
+  /* капля: не звон, а «плюп» — мягкий шлепок о поверхность и короткий пузырёк, тон которого быстро растёт */
+  _drop(t, vol) {
+    const c = this.ctx, f0 = 420 + Math.random() * 480, len = 0.045 + Math.random() * 0.04;
+    const s = this._noise(t, 0.03), lp = c.createBiquadFilter(), g = c.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 1400 + Math.random() * 900;
+    this._shape(g, t, vol * 0.9, 0.002, 0.018 + Math.random() * 0.012); s.connect(lp); lp.connect(g); this._route(g, 0);
+    const o = c.createOscillator(), g2 = c.createGain(), b = t + 0.008;
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, b); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random() * 0.6), b + len);
+    this._shape(g2, b, vol, 0.006, len); o.connect(g2); this._route(g2, 0); o.start(b); o.stop(b + len + 0.03);
+  }
+  _fx_drip(sec) { // снег тает: капает вразнобой, то чаще, то реже, без реверберации
     const t = this.ctx.currentTime, d = sec || 4;
-    for (let i = 0; i < 9; i++) this._bell(900 + Math.random() * 700, t + i * d / 10 + Math.random() * 0.25, 0.028, 0.16, { wet: 0.5 });
+    for (let x = 0.05; x < d;) {
+      const vol = 0.03 + Math.pow(Math.random(), 2) * 0.09;
+      this._drop(t + x, vol);
+      if (Math.random() < 0.25) this._drop(t + x + 0.05 + Math.random() * 0.06, vol * 0.5); // следом брызга потише
+      x += 0.12 + Math.pow(Math.random(), 1.6) * 0.5;
+    }
+  }
+  _fx_avalanche(fall) { // лавина: нарастающий гул, пока падает, и глухой удар
+    const c = this.ctx, t = c.currentTime, d = fall || 1, hit = t + d;
+    const noise = (tt, len, freq, vol, atk) => {
+      const s = this._noise(tt, len), f = c.createBiquadFilter(), g = c.createGain();
+      f.type = 'lowpass'; f.frequency.value = freq; this._shape(g, tt, vol, atk, len);
+      s.connect(f); f.connect(g); this._route(g, 0.12);
+    };
+    noise(t, d + 0.1, 380, 0.22, d * 0.92);   // гул
+    noise(hit, 1.3, 240, 0.8, 0.008);         // тело удара
+    noise(hit, 0.35, 900, 0.25, 0.005);       // мягкий «пух», слышен и на динамике телефона
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(110, hit); o.frequency.exponentialRampToValueAtTime(36, hit + 0.45);
+    this._shape(g, hit, 0.6, 0.006, 0.8); o.connect(g); o.start(hit); o.stop(hit + 0.85); this._route(g, 0.05);
+  }
+  /* расчистка сугроба: один непрерывный «хруст», которым управляет палец.
+     Нет движения — нет звука; быстрее ведёшь — громче, ярче и чаще хрустит. */
+  _snowBuf() { // петля из сотен мягких снежных крупинок разной длины и глухоты
+    const c = this.ctx, sr = c.sampleRate, b = c.createBuffer(1, Math.ceil(sr * 1.9), sr), d = b.getChannelData(0), N = d.length;
+    for (let k = 0; k < 800; k++) {
+      const at = Math.floor(Math.random() * N), n = Math.floor(sr * (0.01 + Math.random() * 0.022));
+      const a = 0.35 + Math.random() * 0.65, soft = 0.05 + Math.random() * 0.1;
+      let v = 0;
+      for (let i = 0; i < n; i++) {
+        v += (Math.random() * 2 - 1 - v) * soft;
+        d[(at + i) % N] += v * a * Math.pow(Math.sin(Math.PI * i / n), 2); // плавные края — без щелчков
+      }
+    }
+    let peak = 0;
+    for (let i = 0; i < N; i++) peak = Math.max(peak, Math.abs(d[i]));
+    for (let i = 0; i < N; i++) d[i] *= 0.8 / peak;
+    return b;
+  }
+  scrape(speed, fresh) { // speed — px/мс, fresh 0..1 — сколько под пальцем нетронутого снега
+    const c = this.ctx; if (!c || c.state !== 'running' || this.muted) return;
+    let v = this._scr;
+    if (!v) {
+      const s = c.createBufferSource(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), lp2 = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = this._snow || (this._snow = this._snowBuf()); s.loop = true;
+      hp.type = 'highpass'; hp.frequency.value = 180;
+      lp.type = lp2.type = 'lowpass'; lp.Q.value = lp2.Q.value = 0.5;
+      g.gain.value = 0.0001;
+      s.connect(hp); hp.connect(lp); lp.connect(lp2); lp2.connect(g); this._route(g, 0);
+      s.start(c.currentTime, Math.random());
+      v = this._scr = { s, g, lp, lp2 };
+    }
+    const t = c.currentTime, k = Math.min(1, speed / 2.2);
+    const vol = (0.12 + 0.88 * Math.pow(k, 0.7)) * (0.35 + 0.65 * fresh);
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setTargetAtTime(vol, t, 0.025);
+    v.g.gain.setTargetAtTime(0.0001, t + 0.07, 0.045); // палец замер — само затихает
+    v.s.playbackRate.setTargetAtTime(0.6 + 0.8 * k, t, 0.05);
+    [v.lp, v.lp2].forEach(f => f.frequency.setTargetAtTime(650 + 750 * k, t, 0.05));
+  }
+  scrapeStop() {
+    const v = this._scr; if (!v) return;
+    this._scr = null;
+    const t = this.ctx.currentTime;
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setTargetAtTime(0.0001, t, 0.04);
+    v.s.stop(t + 0.3);
+  }
+  /* мурчание настоящей кошки: петля sounds/purr.wav (единственный звуковой файл проекта) */
+  _loadPurr() {
+    if (this._purr || this._purrBusy) return;
+    this._purrBusy = true;
+    fetch('sounds/purr.wav?v=2')
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(a => new Promise((ok, fail) => this.ctx.decodeAudioData(a, ok, fail))) // колбэки — для старых iOS
+      .then(b => { this._purr = b; })
+      .catch(() => {}) // не загрузилось — останется синтезированное мурчание
+      .then(() => { this._purrBusy = false; });
+  }
+  purrStart() { // true — запись пошла; false — файла (ещё) нет
+    const c = this.ctx; if (!c || c.state !== 'running' || this.muted) return false;
+    if (!this._purr) { this._loadPurr(); return false; }
+    this.purrStop(0.1);
+    const t = c.currentTime, s = c.createBufferSource(), g = c.createGain();
+    s.buffer = this._purr; s.loop = true;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.56, t + 0.45);
+    s.connect(g); g.connect(this.master); s.start(t); // без фильтров и реверберации: запись как есть
+    this._pv = { s, g };
+    return true;
+  }
+  purrStop(sec) {
+    const v = this._pv; if (!v) return;
+    this._pv = null;
+    const t = this.ctx.currentTime, d = sec || 0.15;
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setValueAtTime(Math.max(v.g.gain.value, 0.0001), t);
+    v.g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    v.s.stop(t + d + 0.05);
+  }
+  /* одна волна мурлыканья: кошачье «мр-р-р» — это не гул, а частая череда отдельных мягких толчков.
+     Считаем волну по сэмплам: каждый толчок — затухающие резонансы груди и горла плюс капля шороха. */
+  _purrWave(len, rate) {
+    const c = this.ctx, sr = c.sampleRate, b = c.createBuffer(1, Math.ceil(sr * len), sr), d = b.getChannelData(0);
+    const RES = [[92, 1, .016], [178, .75, .011], [330, .5, .007], [520, .22, .005]]; // частота, громкость, затухание (с)
+    for (let t = 0; t < len;) {
+      const x = t / len, hz = rate * (0.94 + 0.12 * Math.sin(Math.PI * x)); // к середине вдоха чуть учащается
+      const amp = 0.75 + Math.random() * 0.25, start = Math.floor(t * sr), n = Math.floor(sr * 0.038);
+      let noise = 0;
+      for (let i = 0; i < n && start + i < d.length; i++) {
+        const s = i / sr, atk = Math.min(1, s / 0.004);
+        noise += (Math.random() * 2 - 1 - noise) * 0.08; // сглаженный шум — «дыхание»
+        let v = noise * 0.9 * Math.exp(-s / 0.012);
+        for (const [f, a, tau] of RES) v += a * Math.sin(6.2832 * f * s) * Math.exp(-s / tau);
+        d[start + i] += v * atk * amp * 0.4;
+      }
+      t += (1 + (Math.random() - 0.5) * 0.08) / hz; // живая неровность
+    }
+    return b;
+  }
+  _fx_purr(o) {
+    const c = this.ctx, t = c.currentTime, w = o || { len: 1.3, rate: 25, vol: 1 };
+    const s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this._purrWave(w.len, w.rate);
+    lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.5;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.8 * w.vol, t + w.len * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.55 * w.vol, t + w.len * 0.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + w.len);
+    s.connect(lp); lp.connect(g); this._route(g, 0.03); s.start(t);
   }
   _fx_hearts() { // двоеточия-сердечки: два тёплых колокольчика
     const t = this.ctx.currentTime;

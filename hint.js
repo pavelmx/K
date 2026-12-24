@@ -1,9 +1,9 @@
 'use strict';
 /* ============ Экран 1: светящаяся снежинка-подсказка ============
-   Раз в час прилетает и ждёт, пока её поймают. Тап — подсказка про ещё не найденную пасхалку на 5 секунд
+   Раз в 4 часа прилетает и ждёт, пока её поймают. Тап — подсказка про ещё не найденную пасхалку на 5 секунд
    и уведомление тебе. Всё найдено — снежинка больше не появляется. */
 const Hint = (() => {
-  const EVERY = 36e5, SHOW_MS = 5000, FIRST_MS = 6000;
+  const EVERY = 4 * 36e5, SHOW_MS = 5000, FIRST_MS = 6000;
   const scr = $('#s-wait'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const born = performance.now();
   const el = document.createElement('button');
@@ -39,7 +39,7 @@ const Hint = (() => {
     if (!due()) return;
     const ids = left(), id = pick(ids.length > 1 ? ids.filter(k => k !== Eggs.state.lastHint) : ids);
     const r = el.getBoundingClientRect();
-    Eggs.state.hintAt = Clock.now(); Eggs.state.lastHint = id; Eggs.save();
+    Eggs.state.hintAt = Clock.now(); Eggs.state.lastHint = id; Eggs.state.hinted[id] = 1; Eggs.save();
     visible(false);
     FX.burst(r.left + r.width / 2, r.top + r.height / 2, 24);
     H.impact('soft');

@@ -89,6 +89,46 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
   filter:drop-shadow(0 0 5px #bfe0ff) drop-shadow(0 0 12px rgba(140,190,255,.9));animation:flakeSpin 9s linear infinite}
 @keyframes flakeSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#hintFlake svg{animation:none}}
+/* пасхалки: долгое касание фона не должно прокручивать страницу; надпись под таймером нажимается */
+#s-wait{touch-action:none}
+#waitText{cursor:pointer}
+/* пасхалка: лавина (avalanche.js) */
+#avalanche{position:fixed;inset:0;z-index:45;overflow:hidden;touch-action:none;transition:opacity .9s cubic-bezier(.4,0,.2,1)}
+#avalanche.out{opacity:0;pointer-events:none}
+#avalanche canvas{position:absolute;left:0;top:0;width:100%;will-change:transform}
+#avalanche .dust{pointer-events:none}
+body:has(#avalanche:not(.out)) #sndBtn{background:rgba(30,44,76,.7)} /* на белом снегу кнопка звука остаётся видимой */
+.avCard{position:absolute;left:24px;right:24px;top:50%;translate:0 -50%;margin:0 auto;max-width:340px;padding:24px 22px 20px;border-radius:28px;text-align:center;pointer-events:none;
+  border:1px solid rgba(255,255,255,.3);background:linear-gradient(160deg,rgba(36,52,84,.86),rgba(18,26,48,.82));
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:0 20px 50px rgba(30,50,90,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  opacity:0;transform:translateY(20px) scale(.92);transition:opacity .5s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,1.5,.4,1)}
+.avCard.on{opacity:1;transform:none}
+.avCard p{font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(26px,7.4vw,31px);line-height:1.3;color:#ffe9b8;text-wrap:balance}
+.avCard small{display:block;margin-top:14px;font-family:var(--sans);font-weight:400;font-size:12px;letter-spacing:.06em;color:#e4ecfa}
+/* пасхалка: мурчание (purr.js) — тёплое свечение в точке касания и расходящиеся волны */
+#purrGlow{position:absolute;width:0;height:0;pointer-events:none;transition:opacity .9s cubic-bezier(.4,0,.2,1)}
+#purrGlow.out{opacity:0}
+#purrGlow i,#purrGlow b{position:absolute;left:-150px;top:-150px;width:300px;height:300px;border-radius:50%}
+#purrGlow i{background:radial-gradient(closest-side,rgba(255,236,180,.85),rgba(255,196,100,.42) 35%,rgba(255,170,80,.14) 65%,transparent);
+  animation:purrBreath var(--br,2.95s) cubic-bezier(.45,0,.55,1) infinite,purrIn .8s cubic-bezier(.2,.8,.2,1) backwards}
+#purrGlow b{border:1px solid rgba(255,214,140,.7);box-shadow:0 0 24px rgba(255,200,120,.45),inset 0 0 24px rgba(255,200,120,.3);opacity:0;animation:purrWave var(--br,2.95s) cubic-bezier(.2,.8,.2,1) infinite}
+#purrGlow b:nth-of-type(2){animation-delay:calc(var(--br,2.95s) / 3)}
+#purrGlow b:nth-of-type(3){animation-delay:calc(var(--br,2.95s) * 2 / 3)}
+@keyframes purrIn{from{opacity:0;scale:.2}}
+@keyframes purrBreath{0%,100%{transform:scale(.82)}45%{transform:scale(1.08)}}
+@keyframes purrWave{0%{opacity:.9;transform:scale(.15)}100%{opacity:0;transform:scale(1.5)}}
+@media (prefers-reduced-motion:reduce){#purrGlow i,#purrGlow b{animation:none}}
+/* награда за пасхалку без подсказки (eggs.js) */
+#ownBadge{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);translate:-50% 0;white-space:nowrap;pointer-events:none;
+  padding:13px 22px;border-radius:999px;font-family:var(--sans);font-weight:400;font-size:13px;letter-spacing:.02em;color:#fff4d8;
+  border:1px solid rgba(255,224,170,.5);background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,200,120,.16));
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:0 0 28px rgba(255,200,120,.35),inset 0 1px 0 rgba(255,255,255,.36);
+  opacity:0;visibility:hidden;transform:translateY(18px) scale(.92);
+  transition:opacity .6s cubic-bezier(.4,0,.2,1),transform .6s cubic-bezier(.4,0,.2,1),visibility 0s linear .6s}
+#ownBadge.on{opacity:1;visibility:visible;transform:none;transition:opacity .4s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,1.6,.4,1),visibility 0s}
+@media (prefers-reduced-motion:reduce){#ownBadge{transform:none}}
 /* ночная подпись: чуть заметнее обычной */
 #waitSub.night{font-family:var(--serif);font-style:italic;font-weight:600;font-size:18px;line-height:1.35;letter-spacing:.01em;color:#ffdfa6;opacity:1;
   max-width:300px;text-wrap:balance;text-shadow:0 0 16px rgba(245,190,100,.5),0 1px 8px rgba(0,0,0,.6)}
@@ -285,7 +325,7 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 #paras p .cap{float:left;font-family:var(--serif);font-size:3.8em;font-weight:700;line-height:.82;padding:.06em .1em 0 0;color:var(--gold);font-style:italic;
   opacity:0;transition:opacity 1.2s ease .1s}
 #paras p.in .cap{opacity:1}
-#paras p.sign{text-align:right;font-style:italic;font-weight:600;color:var(--soft);font-size:clamp(27px,7.6vw,32px);line-height:1.2;margin-top:6px;text-wrap:balance}
+#paras p.sign{text-align:left;font-style:italic;font-weight:600;color:var(--soft);font-size:clamp(27px,7.6vw,32px);line-height:1.2;margin-top:6px;white-space:nowrap}
 #spacer{height:150px;flex:none}
 /* золотая стрелка вместо текста; на последнем абзаце исчезает совсем */
 #next{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:68px;height:68px;margin-left:-34px;
@@ -325,7 +365,8 @@ h1,h2{font-family:var(--serif);font-style:italic;font-weight:600;letter-spacing:
 #whisper,#eggLine{position:absolute;left:28px;right:28px;top:0;translate:0 -50%;margin:0 auto;max-width:340px;pointer-events:none;
   font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(27px,7.6vw,32px);line-height:1.3;text-align:center;text-wrap:balance;
   color:#ffe9b8;text-shadow:0 0 24px rgba(245,190,100,.55),0 2px 14px rgba(0,0,0,.8)}
-#whisper span,#eggLine span{display:inline-block;opacity:0;will-change:transform,opacity}
+/* поле вокруг слова с отрицательным отступом: свечению есть где растаять, раскладка строк не меняется */
+#whisper span,#eggLine span{display:inline-block;opacity:0;padding:.9em;margin:-.9em}
 @media (prefers-reduced-motion:reduce){#notice .card{transform:none}}
 body.notrans *,body.notrans *::before,body.notrans *::after{transition:none!important;animation:none!important}
 /* ---------- Кнопка звука 🔊 / 🔇 ---------- */

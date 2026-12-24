@@ -89,33 +89,51 @@ const FX = (() => {
     g.addColorStop(0, 'rgba(255,248,220,1)'); g.addColorStop(.25, 'rgba(255,210,120,.8)'); g.addColorStop(1, 'rgba(255,180,80,0)');
     x.fillStyle = g; x.fillRect(-32, -32, 64, 64);
   });
-  // globe — «снежный шар»: снег взлетает снизу, кружится и медленно оседает
+  const glintImg = sprite(x => { // четырёхлучевая искра
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 12);
+    g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(1, 'rgba(255,205,110,0)');
+    x.fillStyle = g; x.fillRect(-12, -12, 24, 24);
+    x.fillStyle = 'rgba(255,236,180,.95)';
+    x.beginPath(); x.moveTo(0, -31);
+    [[3, -3], [31, 0], [3, 3], [0, 31], [-3, 3], [-31, 0], [-3, -3]].forEach(([px, py]) => x.lineTo(px, py));
+    x.fill();
+  });
+  // globe — «снежный шар»: снег взлетает снизу, кружится вихрем и медленно оседает, в нём поблёскивают искры
   function blizzard(ms, globe) {
     if (!ms) { storm = null; return; }
     const slow = still ? .25 : 1;
-    storm = { t0: performance.now(), dur: ms, globe, list: Array.from({ length: still ? 80 : globe ? 320 : 620 }, (_, i) => {
+    storm = { t0: performance.now(), dur: ms, globe, list: Array.from({ length: still ? 80 : globe ? 680 : 620 }, (_, i) => {
       const gold = i % 5 === 0, z = .25 + Math.random() * .75; // z — «близость»: крупнее и быстрее
       const f = { gold, x: Math.random() * W * 1.6 - W * .6, y: Math.random() * H_ * 1.7 - H_ * 1.2,
         size: gold ? 6 + 14 * z : 4 + 20 * z * z, vx: (1.5 + 4 * z) * slow, vy: (3 + 7 * z) * slow,
         a: .45 + .55 * z, rot: Math.random() * 6.28, vr: (Math.random() - .5) * .06 * slow, ph: Math.random() * 6.28 };
-      if (globe) { f.x = Math.random() * W; f.y = H_ * (.75 + Math.random() * .35); f.vx = (Math.random() - .5) * 7 * slow; f.vy = -(5 + Math.random() * 13) * slow; }
+      if (globe) {
+        f.x = Math.random() * W; f.y = H_ * (.45 + Math.random() * .65); f.vx = (Math.random() - .5) * 8 * slow; f.vy = -(3 + Math.random() * 13) * slow;
+        if (i % 11 === 1) { f.glint = true; f.size = 10 + 18 * z; }
+      }
       return f;
     }) };
   }
   function drawStorm(t, dt) {
     const age = t - storm.t0;
     if (age >= storm.dur) { storm = null; return; }
-    const env = Math.max(0, Math.min(1, age / 350, (storm.dur - age) / 900)); // плавно налетает и стихает
+    const env = Math.max(0, Math.min(1, age / 350, (storm.dur - age) / (storm.globe ? 2000 : 900))); // плавно налетает и стихает
+    const swirl = storm.globe && !still ? Math.max(0, 1 - age / (storm.dur * .8)) : 0; // сила вихря, постепенно гаснет
     for (const f of storm.list) {
       f.x += (f.vx + Math.sin(t / 310 + f.ph) * .9) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
       if (storm.globe) { // взлёт гаснет, дальше снег кружится и оседает
         const drag = Math.pow(.965, dt);
         f.vx = f.vx * drag + Math.sin(t / 600 + f.ph) * .07 * dt;
-        f.vy = f.vy * drag + .05 * f.a * dt;
+        f.vy = f.vy * drag + .05 * f.a * (1 - .8 * swirl) * dt;
+        const dx = f.x - W / 2, dy = f.y - H_ / 2, r = Math.hypot(dx, dy) || 1, push = .2 * swirl * f.a * dt;
+        f.vx += -dy / r * push - dx * .00012 * swirl * dt; // по кругу и чуть к центру
+        f.vy += dx / r * push - dy * .00012 * swirl * dt;
       } else if (f.y > H_ + 20) { f.y = -20; f.x = Math.random() * W * 1.6 - W * .6; }
-      ctx.globalAlpha = env * f.a * (f.gold ? .65 + .35 * Math.sin(t / 110 + f.ph) : 1);
-      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
-      ctx.drawImage(f.gold ? goldImg : flakeImg, -f.size / 2, -f.size / 2, f.size, f.size);
+      // искра большую часть времени едва видна и коротко вспыхивает
+      const shine = f.glint ? .08 + .92 * Math.pow(Math.max(0, Math.sin(t / 260 + f.ph * 3)), 6) : f.gold ? .65 + .35 * Math.sin(t / 110 + f.ph) : 1;
+      ctx.globalAlpha = env * (f.glint ? 1 : f.a) * shine;
+      ctx.save(); ctx.translate(f.x, f.y); if (!f.glint) ctx.rotate(f.rot);
+      ctx.drawImage(f.glint ? glintImg : f.gold ? goldImg : flakeImg, -f.size / 2, -f.size / 2, f.size, f.size);
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -184,7 +202,9 @@ const FX = (() => {
   }
   addEventListener('resize', resize);
   init(); requestAnimationFrame(frame);
-  return { burst, lure, lurePos, blizzard };
+  // метель не обрывается, а стихает за ms
+  const calmStorm = ms => { if (storm) storm.dur = Math.min(storm.dur, performance.now() - storm.t0 + ms); };
+  return { burst, lure, lurePos, blizzard, calmStorm };
 })();
 
 /* ============ Параллакс фона: 4 слоя с разной амплитудой, сглаживание gsap.quickTo ============

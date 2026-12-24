@@ -30,6 +30,11 @@ const Letter = (() => {
     });
     return p;
   }
+  // подпись всегда в одну строку: если не влезает, уменьшаем шрифт ровно насколько нужно
+  function fit(p) {
+    const k = p.clientWidth / p.scrollWidth;
+    if (k < 1) p.style.fontSize = Math.floor(parseFloat(getComputedStyle(p).fontSize) * k * 10 - 2) / 10 + 'px';
+  }
   function revealNext(first) {
     if (idx >= items.length) return;
     const last = idx === items.length - 1;
@@ -37,6 +42,7 @@ const Letter = (() => {
     box.querySelectorAll('p.in:not(.read)').forEach(o => o.classList.add('read'));
     const p = mkPara(items[idx], last, idx === 0);
     box.appendChild(p); idx++;
+    if (last) fit(p);
     Sound.play('para');
     if (!first) H.select();
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('in')));
