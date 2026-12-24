@@ -15,7 +15,7 @@ const Firefly = (() => {
   const unseen = () => FIREFLY_PHRASES.filter(p => !state.seen.includes(p));
 
   function available() {
-    if (current !== 1 || showing || !Clock.ready() || performance.now() < pauseUntil) return false;
+    if (current !== 1 || showing || Eggs.busy() || !Clock.ready() || performance.now() < pauseUntil) return false;
     return !!unseen().length && (TEST || state.day !== today());
   }
   // свободные полосы над и под содержимым экрана: огонёк и фраза не наезжают на таймер, надписи и кнопки
@@ -87,5 +87,5 @@ const Firefly = (() => {
     catchIt(p);
   }, true);
   setInterval(update, 400);
-  return { update };
+  return { update, stop };
 })();

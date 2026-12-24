@@ -280,6 +280,24 @@ class SoundEngine {
     // 3. крошки сургуча, всё тише
     [0.14, 0.23, 0.35, 0.52].forEach((d, i) => hit(b + d + Math.random() * 0.03, 'bandpass', 1100 + Math.random() * 900, 5, 0.3 - i * 0.055, 0.018));
   }
+  _fx_blizzard(sec) { // метель: мягкий порыв ветра и редкий стеклянный перезвон
+    const c = this.ctx, t = c.currentTime, d = sec || 4;
+    const s = this._noise(t, d), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'bandpass'; f.Q.value = 1.1;
+    f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(1100, t + d * 0.35);
+    f.frequency.exponentialRampToValueAtTime(500, t + d * 0.6); f.frequency.exponentialRampToValueAtTime(850, t + d * 0.8);
+    f.frequency.exponentialRampToValueAtTime(300, t + d);
+    this._shape(g, t, 0.11, 0.7, d); s.connect(f); f.connect(g); this._route(g, 0.25);
+    for (let i = 0; i < 12; i++) this._bell(SoundEngine.mtof(this._pick(SoundEngine.GLASS)), t + 0.15 + i * (d - 1.2) / 12 + Math.random() * 0.12, 0.022, 1.1, { wet: 0.6, ratio: 2.76, rvol: 0.3 });
+  }
+  _fx_drip(sec) { // снег тает: редкие мягкие капли
+    const t = this.ctx.currentTime, d = sec || 4;
+    for (let i = 0; i < 9; i++) this._bell(900 + Math.random() * 700, t + i * d / 10 + Math.random() * 0.25, 0.028, 0.16, { wet: 0.5 });
+  }
+  _fx_hearts() { // двоеточия-сердечки: два тёплых колокольчика
+    const t = this.ctx.currentTime;
+    [78, 85].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + i * 0.16, 0.06, 1.6, { wet: 0.5, ratio: 2, rvol: 0.15 }));
+  }
   _fx_firefly() { // пойманный светлячок: тихие восходящие колокольчики и мягкий тёплый «вдох»
     const t = this.ctx.currentTime;
     [81, 85, 88, 93].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + i * 0.13, 0.05 - i * 0.006, 2.2, { wet: 0.7, ratio: 2, rvol: 0.15 }));

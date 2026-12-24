@@ -70,6 +70,56 @@ const FX = (() => {
       sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .6, life: 1, r: 1.5 + Math.random() * 2 });
     }
   }
+  /* метель (пасхалка eggs.js): снежинки и золотые искры косым потоком; спрайты рисуются один раз */
+  let storm = null; // {t0, dur, list}
+  function sprite(draw) {
+    const s = document.createElement('canvas'); s.width = s.height = 64;
+    const x = s.getContext('2d'); x.translate(32, 32); draw(x); return s;
+  }
+  const flakeImg = sprite(x => {
+    x.strokeStyle = 'rgba(232,244,255,.95)'; x.lineWidth = 3.5; x.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -27);
+      x.moveTo(0, -15); x.lineTo(-7, -22); x.moveTo(0, -15); x.lineTo(7, -22); x.stroke();
+      x.rotate(Math.PI / 3);
+    }
+  });
+  const goldImg = sprite(x => {
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 32);
+    g.addColorStop(0, 'rgba(255,248,220,1)'); g.addColorStop(.25, 'rgba(255,210,120,.8)'); g.addColorStop(1, 'rgba(255,180,80,0)');
+    x.fillStyle = g; x.fillRect(-32, -32, 64, 64);
+  });
+  // globe — «снежный шар»: снег взлетает снизу, кружится и медленно оседает
+  function blizzard(ms, globe) {
+    if (!ms) { storm = null; return; }
+    const slow = still ? .25 : 1;
+    storm = { t0: performance.now(), dur: ms, globe, list: Array.from({ length: still ? 80 : globe ? 320 : 620 }, (_, i) => {
+      const gold = i % 5 === 0, z = .25 + Math.random() * .75; // z — «близость»: крупнее и быстрее
+      const f = { gold, x: Math.random() * W * 1.6 - W * .6, y: Math.random() * H_ * 1.7 - H_ * 1.2,
+        size: gold ? 6 + 14 * z : 4 + 20 * z * z, vx: (1.5 + 4 * z) * slow, vy: (3 + 7 * z) * slow,
+        a: .45 + .55 * z, rot: Math.random() * 6.28, vr: (Math.random() - .5) * .06 * slow, ph: Math.random() * 6.28 };
+      if (globe) { f.x = Math.random() * W; f.y = H_ * (.75 + Math.random() * .35); f.vx = (Math.random() - .5) * 7 * slow; f.vy = -(5 + Math.random() * 13) * slow; }
+      return f;
+    }) };
+  }
+  function drawStorm(t, dt) {
+    const age = t - storm.t0;
+    if (age >= storm.dur) { storm = null; return; }
+    const env = Math.max(0, Math.min(1, age / 350, (storm.dur - age) / 900)); // плавно налетает и стихает
+    for (const f of storm.list) {
+      f.x += (f.vx + Math.sin(t / 310 + f.ph) * .9) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+      if (storm.globe) { // взлёт гаснет, дальше снег кружится и оседает
+        const drag = Math.pow(.965, dt);
+        f.vx = f.vx * drag + Math.sin(t / 600 + f.ph) * .07 * dt;
+        f.vy = f.vy * drag + .05 * f.a * dt;
+      } else if (f.y > H_ + 20) { f.y = -20; f.x = Math.random() * W * 1.6 - W * .6; }
+      ctx.globalAlpha = env * f.a * (f.gold ? .65 + .35 * Math.sin(t / 110 + f.ph) : 1);
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+      ctx.drawImage(f.gold ? goldImg : flakeImg, -f.size / 2, -f.size / 2, f.size, f.size);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
   /* «особенный» огонёк (firefly.js): один из золотых светится ярче, пульсирует и летает внутри свободной области box */
   let glow = null; // {p, box, t0}
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -121,6 +171,7 @@ const FX = (() => {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5, 0, 6.28); ctx.fill();
     }
     if (glow) drawGlow(t, dt);
+    if (storm) drawStorm(t, dt);
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
       s.x += s.vx * dt; s.y += s.vy * dt; s.vy += .05 * dt; s.life -= .02 * dt;
@@ -133,7 +184,7 @@ const FX = (() => {
   }
   addEventListener('resize', resize);
   init(); requestAnimationFrame(frame);
-  return { burst, lure, lurePos };
+  return { burst, lure, lurePos, blizzard };
 })();
 
 /* ============ Параллакс фона: 4 слоя с разной амплитудой, сглаживание gsap.quickTo ============
@@ -159,6 +210,7 @@ const screens = { 1: '#s-wait', 2: '#s-ice', 3: '#s-dice', 4: '#s-env', 5: '#s-l
 let current = 0;
 function show(n) {
   current = n;
+  if (n !== 1) Eggs.stop();
   // фоновой музыки нет: звуки — только эффекты (sound.js)
   for (const k in screens) $(screens[k]).classList.toggle('active', +k === n);
   if (n < 5) { document.body.classList.remove('paper'); setChrome('#0d1117'); }
@@ -244,12 +296,15 @@ const Wait = (() => {
     if (left > 36e5) return 'Последние часы ожидания';
     return 'Терпение, ещё немного';
   }
+  // ночь по Минску (UTC+3): с 00:00 до 06:00; &night — проверка в тестовом режиме
+  const isNight = n => (n + 3 * 36e5) % 864e5 < 6 * 36e5 || (TEST && params.has('night'));
   let opened = false;
   function ready() { // время пришло: не замораживаем стекло сразу, а показываем кнопку
     if (opened) return;
     opened = true;
     $('#waitText').innerHTML = 'Время пришло ✨<br>Проверим?';
     $('#waitSub').textContent = '';
+    $('#waitSub').classList.remove('night');
     $('#s-wait').classList.add('ready');
     Spark.start();
     H.notify('success');
@@ -267,7 +322,10 @@ const Wait = (() => {
     $('#t-h').textContent = pad(Math.floor(s % 86400 / 3600));
     $('#t-m').textContent = pad(Math.floor(s % 3600 / 60));
     $('#t-s').textContent = pad(s % 60);
-    $('#waitSub').textContent = sub(left);
+    const night = isNight(n);
+    $('#waitSub').textContent = night ? NIGHT_TEXT : sub(left);
+    $('#waitSub').classList.toggle('night', night);
+    if (night && current === 1) Eggs.night();
     // последние 10 секунд: толчок каждую секунду, на последних трёх сильнее
     if (s <= 10 && s !== lastBuzz) { lastBuzz = s; H.impact(s <= 3 ? 'heavy' : 'light'); }
   }
