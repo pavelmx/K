@@ -387,7 +387,7 @@ class SoundEngine {
   _loadPurr() {
     if (this._purr || this._purrBusy) return;
     this._purrBusy = true;
-    fetch('sounds/purr.wav?v=2')
+    fetch('sounds/purr.wav?v=7')
       .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then(a => new Promise((ok, fail) => this.ctx.decodeAudioData(a, ok, fail))) // колбэки — для старых iOS
       .then(b => { this._purr = b; })
@@ -446,6 +446,11 @@ class SoundEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, t + w.len);
     s.connect(lp); lp.connect(g); this._route(g, 0.03); s.start(t);
   }
+  _fx_tiptoe(n) { // шаг котика на цыпочках: точечный «дзынь» бубенчика — два чуть расстроенных тона дрожат друг о друга
+    const t = this.ctx.currentTime, f = n % 2 ? 2637 : 2349; // лапы звенят по очереди: ми и ре
+    this._bell(f, t, 0.04, 0.34, { wet: 0.18, ratio: 2.41, rvol: 0.22 });
+    this._bell(f * 1.012, t, 0.028, 0.26, { wet: 0.18 });
+  }
   _fx_hearts() { // двоеточия-сердечки: два тёплых колокольчика
     const t = this.ctx.currentTime;
     [78, 85].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + i * 0.16, 0.06, 1.6, { wet: 0.5, ratio: 2, rvol: 0.15 }));
@@ -454,6 +459,73 @@ class SoundEngine {
     const t = this.ctx.currentTime;
     [81, 85, 88, 93].forEach((m, i) => this._bell(SoundEngine.mtof(m), t + i * 0.13, 0.05 - i * 0.006, 2.2, { wet: 0.7, ratio: 2, rvol: 0.15 }));
     this._swell([57, 64, 69], t, 0.03, 0.5, 2.6, 1200);
+  }
+  /* ---------- салют после обнуления (salute.js) ---------- */
+  // фильтрованный шум с плавающей частотой
+  _wind(t, len, type, q, f0, f1, vol, atk, wet) {
+    const c = this.ctx, s = this._noise(t, len), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+    this._shape(g, t, vol, atk, len); s.connect(f);
+    let node = f;
+    for (let i = 0; i < 2; i++) { // срез «шипения»: выше 8 кГц почти ничего не остаётся
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800; lp.Q.value = 0.5;
+      node.connect(lp); node = lp;
+    }
+    node.connect(g); this._route(g, wet);
+  }
+  // тон, скользящий от f0 к f1
+  _glide(t, len, type, f0, f1, vol, atk, wet) {
+    const c = this.ctx, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    lp.type = 'lowpass'; lp.frequency.value = 4200;
+    this._shape(g, t, vol, atk, len); o.connect(lp); lp.connect(g); o.start(t); o.stop(t + len + 0.05); this._route(g, wet);
+  }
+  // кусок отфильтрованного шума: lowpass дважды, чтобы взрывы не шипели
+  _boom(t, len, freq, vol, atk, wet) {
+    const c = this.ctx, s = this._noise(t, len), g = c.createGain();
+    let node = s;
+    for (let i = 0; i < 2; i++) {
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = 0.5;
+      node.connect(f); node = f;
+    }
+    this._shape(g, t, vol, atk, len); node.connect(g); this._route(g, wet);
+  }
+  _crackleBuf() { // петля из сухих щелчков разной силы — треск горящих звёздочек
+    const c = this.ctx, sr = c.sampleRate, b = c.createBuffer(1, sr * 2, sr), d = b.getChannelData(0), N = d.length;
+    for (let k = 0; k < 130; k++) {
+      const at = Math.floor(Math.random() * N), n = Math.floor(sr * (0.004 + Math.random() * 0.012)), a = 0.2 + Math.pow(Math.random(), 2) * 0.8;
+      for (let i = 0; i < n; i++) d[(at + i) % N] += (Math.random() * 2 - 1) * a * Math.min(1, i / (sr * 0.001)) * Math.pow(1 - i / n, 3);
+    }
+    return b;
+  }
+  _crackle(t, len, vol) {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this._crack || (this._crack = this._crackleBuf()); s.loop = true;
+    f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = 0.7;
+    lp.type = 'lowpass'; lp.frequency.value = 4200;
+    this._shape(g, t, vol, len * 0.25, len);
+    s.connect(f); f.connect(lp); lp.connect(g); this._route(g, 0.2);
+    s.start(t, Math.random() * 2); s.stop(t + len + 0.05);
+  }
+  _fx_rocket(rise) { // выстрел из мортиры и шипение уходящей вверх ракеты
+    const t = this.ctx.currentTime, d = rise || 0.85;
+    this._glide(t, 0.16, 'sine', 150, 55, 0.16, 0.004, 0.2);
+    this._boom(t, 0.12, 600, 0.22, 0.003, 0.2);
+    this._wind(t + 0.04, d, 'bandpass', 1.6, 700, 2400, 0.045, d * 0.55, 0.25);
+  }
+  _fx_burst(kind) { // разрыв: резкий хлопок, низкий раскат, эхо от домов и треск
+    const t = this.ctx.currentTime;
+    const k = { pion: 0.64, chrys: 0.64, willow: 0.66, spark: 0.6, grand: 0.82 }[kind] || 0.6;
+    this._boom(t, 0.13, 3200, 0.95 * k, 0.002, 0.35);                  // хлопок
+    this._boom(t, 0.75, 520, 0.8 * k, 0.006, 0.45);                    // тело взрыва
+    this._glide(t, 0.6 + 0.4 * k, 'sine', 105, 34, 0.5 * k, 0.004, 0.2); // удар «в грудь»
+    this._boom(t + 0.09, 1.8 + k, 230, 0.42 * k, 0.12, 0.6);           // раскат
+    this._boom(t + 0.31, 0.6, 700, 0.17 * k, 0.012, 0.8);              // эхо
+    this._boom(t + 0.63, 0.8, 420, 0.1 * k, 0.03, 0.9);
+    // гладкие ивы (willow) и пионы горят без треска
+    if (kind === 'spark') this._crackle(t + 0.5, 4.2, 0.3);
+    else if (kind === 'chrys') this._crackle(t + 0.75, 1.7, 0.3);
+    else if (kind === 'grand') { this._crackle(t + 0.6, 4, 0.3); this._crackle(t + 1.1, 2.4, 0.22); }
   }
   _fx_para() { // еле слышный воздушный перезвон при появлении абзаца
     const c = this.ctx, t = c.currentTime, P = SoundEngine.PARA, n = 2 + Math.floor(Math.random() * 2), i0 = Math.floor(Math.random() * P.length);

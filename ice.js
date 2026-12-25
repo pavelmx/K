@@ -294,7 +294,7 @@ const Ice = (() => {
     kick();
   }
   async function finish() {
-    done = true; holding = false;
+    done = true; holding = false; hideToast();
     H.notify('success'); Sound.play('melt');
     flash.style.opacity = 1;
     FX.burst(innerWidth / 2, innerHeight * .45, 40);

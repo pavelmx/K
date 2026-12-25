@@ -176,7 +176,7 @@ const FX = (() => {
     const dt = Math.min((t - last) / 16.7 || 1, 3); last = t;
     ctx.clearRect(0, 0, W, H_);
     ctx.globalCompositeOperation = 'lighter';
-    for (const p of parts) {
+    for (const p of document.body.classList.contains('winter') ? [] : parts) { // на зимней поляне вместо них снег
       if (glow && p === glow.p) continue; // особенный рисуется отдельно
       p.x += (p.vx + Math.sin(t / 2000 * p.sp + p.ph) * .12) * dt;
       p.y += p.vy * dt;
@@ -241,9 +241,22 @@ function show(n) {
   if (n === 5) Letter.reset();
   if (!TEST && n >= 2 && n <= 4) safe(() => localStorage.setItem('k_stage', String(n)));
 }
+// уведомление в стиле подсказки от снежинки (Eggs.say): слова всплывают по очереди, потом тают вверх
+function hideToast() { clearTimeout(toast._t); $('#toast').classList.remove('show'); }
 function toast(text) {
-  const t = $('#toast'); t.textContent = text; t.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+  const t = $('#toast'), k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  clearTimeout(toast._t);
+  t.textContent = '';
+  t.classList.add('show');
+  text.split(/ +/).forEach((w, i) => {
+    const s = document.createElement('span'); s.textContent = w;
+    if (i) t.appendChild(document.createTextNode(' '));
+    t.appendChild(s);
+    s.animate([
+      { opacity: 0, transform: `translateY(${22 * k}px) scale(${1 - .12 * k})` }, { opacity: 1, transform: 'translateY(0) scale(1)' }
+    ], { duration: 700, delay: i * 70, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' });
+  });
+  toast._t = setTimeout(hideToast, 2600);
 }
 
 /* ============ Искра по контуру кнопки «Открыть» ============ */
@@ -318,8 +331,20 @@ const Wait = (() => {
   }
   // ночь по Минску (UTC+3): с 00:00 до 06:00; &night — проверка в тестовом режиме
   const isNight = n => (n + 3 * 36e5) % 864e5 < 6 * 36e5 || (TEST && params.has('night'));
-  let opened = false;
-  function ready() { // время пришло: не замораживаем стекло сразу, а показываем кнопку
+  // фраза на ночь: все заходы одной ночи видят одну и ту же, следующей ночью — следующая по списку (по кругу)
+  const nightMem = { day: 0, i: -1 };
+  if (!TEST) safe(() => Object.assign(nightMem, JSON.parse(localStorage.getItem('k_night'))));
+  function nightText(n) {
+    const day = Math.floor((n + 3 * 36e5) / 864e5); // сутки по Минску
+    if (nightMem.day !== day) {
+      nightMem.day = day; nightMem.i++;
+      if (!TEST) safe(() => localStorage.setItem('k_night', JSON.stringify(nightMem)));
+    }
+    return NIGHT_TEXTS[Math.max(0, nightMem.i) % NIGHT_TEXTS.length];
+  }
+
+  let opened = false, due = false;
+  function finale() { // время пришло: не замораживаем стекло сразу, а показываем кнопку
     if (opened) return;
     opened = true;
     $('#waitText').innerHTML = 'Время пришло ✨<br>Проверим?';
@@ -329,9 +354,36 @@ const Wait = (() => {
     Spark.start();
     H.notify('success');
   }
+  /* салют: один раз за эту дату — в полночь или, если SALUTE_IF_LATE, при первом заходе после неё.
+     Досмотренным считается только до конца: закрыла посередине — в следующий раз покажется снова */
+  const testRun = DEBUG_WAIT_SEC > 0 || TEST;
+  async function ready() {
+    if (opened || due) return;
+    due = true;
+    const late = Clock.now() - target > 60000;
+    const seen = !testRun && safe(() => localStorage.getItem('k_salute')) === OPEN_AT;
+    if (seen || (late && !SALUTE_IF_LATE) || current !== 1) { finale(); return; }
+    await salute();
+    if (!testRun) safe(() => localStorage.setItem('k_salute', OPEN_AT));
+    finale();
+  }
+  let saluting = false;
+  async function salute() {
+    if (saluting) return;
+    saluting = true;
+    Eggs.stop(); Firefly.stop();
+    document.body.classList.add('salute');
+    Stats.send('🎆 Смотрит новогодний салют');
+    await Salute.play({
+      launch: rise => Sound.play('rocket', rise),
+      burst: kind => { Sound.play('burst', kind); H.impact(kind === 'grand' ? 'heavy' : 'medium'); }
+    });
+    document.body.classList.remove('salute');
+    saluting = false;
+  }
   let lastBuzz = 0;
   function tick() {
-    if (opened) return;
+    if (opened || due) return;
     const n = Clock.now();
     if (n === null) { $('#waitSub').textContent = 'Нужен интернет, чтобы свериться с часами ✨'; return; }
     if (DEBUG_WAIT_SEC > 0 && !targetSet) { target = n + DEBUG_WAIT_SEC * 1000; targetSet = true; } // тестовый таймер от запуска
@@ -343,7 +395,8 @@ const Wait = (() => {
     $('#t-m').textContent = pad(Math.floor(s % 3600 / 60));
     $('#t-s').textContent = pad(s % 60);
     const night = isNight(n);
-    $('#waitSub').textContent = night ? NIGHT_TEXT : sub(left);
+    if (!night) $('#waitSub').textContent = sub(left);
+    else if (current === 1 && !document.hidden) $('#waitSub').textContent = nightText(n); // пока экран не виден, фразу не тратим
     $('#waitSub').classList.toggle('night', night);
     if (night && current === 1) Eggs.night();
     // последние 10 секунд: толчок каждую секунду, на последних трёх сильнее
@@ -351,6 +404,7 @@ const Wait = (() => {
   }
   function start() {
     show(1); tick();
+    if (TEST && params.has('salute')) setTimeout(salute, 600);
     if (opened) return;
     timer = setInterval(() => {
       if (!Clock.ready()) Clock.sync().then(tick);
@@ -358,9 +412,11 @@ const Wait = (() => {
     }, 500);
   }
   // вернулась в приложение после сна телефона — заново сверяем время
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !opened) Clock.sync().then(tick); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !opened && !due) Clock.sync().then(tick); });
   $('#s-wait').addEventListener('pointerdown', e => {
-    FX.burst(e.clientX, e.clientY, 16); H.impact('light'); Sound.play('tap');
+    // на спящем котике искр нет: они закрывали бы его самого
+    if (!(typeof Winter !== 'undefined' && Winter.onCat(e.clientX, e.clientY))) FX.burst(e.clientX, e.clientY, 16);
+    H.impact('light'); Sound.play('tap');
   });
   $('#openIce').addEventListener('click', () => { if (!opened) return; H.impact('medium'); Sound.play('tap'); show(2); });
   return { start };

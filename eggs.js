@@ -13,6 +13,7 @@ const Eggs = (() => {
   const KEY = 'k_eggs', PRESS_MS = 1500, PRESS_SLOP = 18, TAPS = 5, TAP_GAP = 450, TAP_RADIUS = 56;
   const FROST_MS = 2200, LINE_MS = 3000, STORM_MS = 6500, STORM_LINE_MS = 5000, MELT = 700;
   const AVALANCHE_TAPS = 10, TITLE_GAP = 600, PURR_MS = 3000, BADGE_DELAY = 1400, BADGE_MS = 4200;
+  const LINE_GAP = 12, LINE_MIN_FONT = 20; // зазор между фразой и таймером, самый мелкий кегль фразы
   // «неровная» вибрация: длинной в Telegram нет, поэтому собираем из толчков разной силы
   const SHIVER = [[0, 'soft'], [110, 'medium'], [270, 'soft'], [340, 'light'], [540, 'soft'], [720, 'light'], [960, 'soft']];
   const scr = $('#s-wait'), line = $('#eggLine'), timerEl = $('#timer');
@@ -27,7 +28,7 @@ const Eggs = (() => {
 
   const save = () => { if (!TEST) safe(() => localStorage.setItem(KEY, JSON.stringify(state))); };
   const stormOn = () => performance.now() < stormUntil || Snow.active() || Avalanche.active();
-  const busy = () => lineOn || stormOn() || Purr.active();
+  const busy = () => (typeof Salute !== 'undefined' && Salute.busy()) || lineOn || stormOn() || Purr.active();
   const ready = () => scr.classList.contains('ready');
   const buzz = list => list.forEach(([ms, s]) => fxTimers.push(setTimeout(() => H.impact(s), ms)));
 
@@ -65,6 +66,20 @@ const Eggs = (() => {
   function hideLine() {
     lineTimers.forEach(clearTimeout); lineTimers = [];
     lineOn = false; line.textContent = '';
+    line.style.fontSize = line.style.left = line.style.right = '';
+  }
+  // фраза над таймером: низ блока чуть выше плашек; длинной уменьшаем шрифт, пока не поместится
+  function liftOverTimer() {
+    const safeTop = Math.max(0, parseFloat(getComputedStyle(scr).paddingTop) - innerHeight * .12 || 0);
+    const room = timerEl.offsetTop - LINE_GAP - safeTop - 4;
+    line.style.left = line.style.right = '56px'; // не заезжать под кнопку звука
+    for (let size = parseFloat(getComputedStyle(line).fontSize); line.offsetHeight > room && size > LINE_MIN_FONT;) {
+      line.style.fontSize = (size = Math.max(LINE_MIN_FONT, size - 1)) + 'px';
+    }
+    const h = line.offsetHeight;
+    if (h <= room) { line.style.top = timerEl.offsetTop - LINE_GAP - h / 2 + 'px'; return; } // y — середина блока
+    line.style.fontSize = line.style.left = line.style.right = '';
+    line.style.top = below() + 'px'; // совсем низкий экран: показываем под таймером
   }
   // слова всплывают по очереди, держатся ms и тают вверх
   function say(text, y, ms) {
@@ -79,8 +94,7 @@ const Eggs = (() => {
       return s;
     });
     const k = calm ? 0 : 1;
-    // фраза над таймером: длинную поднимаем, чтобы она не легла на цифры (y — середина блока)
-    if (!ready() && y < timerEl.offsetTop) line.style.top = Math.min(y, timerEl.offsetTop - line.offsetHeight / 2 - 18) + 'px';
+    if (!ready() && y < timerEl.offsetTop + timerEl.offsetHeight) liftOverTimer();
     // без filter: blur — в WebView он обрезает свечение по рамке слова (видны жёлтые прямоугольники)
     const shown = { opacity: 1, transform: 'translateY(0) scale(1)' };
     words.forEach((s, i) => s.animate([
@@ -176,7 +190,8 @@ const Eggs = (() => {
   }
   // счёт идёт и во время метели: 5-й тап поднимает метель, 10-й в той же серии обрушивает лавину
   scr.addEventListener('pointerdown', e => {
-    if (e.target.closest('#timer, #openIce, #waitText')) { taps.n = 0; return; }
+    // тапы по спящему котику — его собственные (cat.js), метель и лавину они не копят
+    if (e.target.closest('#timer, #openIce, #waitText') || (typeof Winter !== 'undefined' && Winter.onCat(e.clientX, e.clientY))) { taps.n = 0; return; }
     const now = performance.now();
     const same = taps.n && now - taps.t < TAP_GAP && Math.hypot(e.clientX - taps.x, e.clientY - taps.y) < TAP_RADIUS;
     if (same) taps.n++; else taps = { n: 1, x: e.clientX, y: e.clientY, t: now };
@@ -217,6 +232,7 @@ const Eggs = (() => {
     pet = { id: e.pointerId, x, y, timer: setTimeout(() => {
       taps.n = 0;
       Purr.start(x, y);
+      if (typeof Winter !== 'undefined') Winter.purr(); // зовёт котика под ёлку
       say(PURR_EGG_TEXT, y > innerHeight / 2 ? above() : below(), LINE_MS + 1000);
       found('purr');
     }, PURR_MS) };
@@ -247,7 +263,7 @@ const Eggs = (() => {
     if (now - sampled < SAMPLE_MS - 5) return;
     const d = prev && now - sampled < 200 ? Math.hypot(x - prev[0], y - prev[1], z - prev[2]) : 0;
     prev = [x, y, z]; sampled = now;
-    if (d < SHAKE_D || current !== 1 || stormOn()) return;
+    if (d < SHAKE_D || current !== 1 || stormOn() || (typeof Salute !== 'undefined' && Salute.busy())) return;
     if (now - series.last > SHAKE_GAP) series = { n: 0, first: now, last: now };
     series.n++; series.last = now;
     if (series.n >= SHAKE_N && now - series.first >= SHAKE_MS) { series.n = 0; series.last = 0; globe(); }

@@ -23,7 +23,7 @@ const Hint = (() => {
   function fly(t) {
     raf = requestAnimationFrame(fly);
     const sub = Eggs.ready() ? $('#openIce') : $('#waitSub');
-    const top = Math.min(sub.offsetTop + sub.offsetHeight + 56, innerHeight - 100), bottom = innerHeight - 64;
+    const top = Math.min(sub.offsetTop + sub.offsetHeight + 34, innerHeight - 100), bottom = top + 48;
     const s = calm ? 0 : t / 1000, w = innerWidth / 2 - 56;
     const x = innerWidth / 2 + Math.sin(s * .37) * w, y = (top + bottom) / 2 + Math.sin(s * .61 + 2) * Math.max(0, bottom - top) / 2;
     el.style.transform = `translate(${x}px,${y}px)`;
