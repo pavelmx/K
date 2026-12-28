@@ -94,10 +94,11 @@ const Letter = (() => {
   }
   async function onChip(e) {
     const b = e.target.closest('.chip'); if (!b || busy) return;
-    const i = +b.dataset.i;
+    const answer = b.textContent.trim();
     H.notify('success');
-    const label = 'Нажала «' + b.textContent.trim() + '»';
-    if (i === 2) { Stats.send('💌 ' + label); await sleep(300); openChat(''); return; }
+    const label = 'Нажала «' + answer + '»';
+    // «Написать свой ответ» узнаём по классу, а не по номеру: кнопки с ответами можно добавлять свободно
+    if (b.classList.contains('ghost')) { Stats.send('💌 ' + label); await sleep(300); openChat(''); return; }
     busy = true; sent.classList.remove('done'); sent.textContent = 'Отправляю…';
     const ok = await Stats.send('💌 ' + label);
     if (ok) {
@@ -106,8 +107,8 @@ const Letter = (() => {
     } else {
       sent.textContent = 'Открываю чат…';
       showNotice('Открываю чат…', 'Осталось нажать «Отправить»');
-      safe(() => navigator.clipboard.writeText(REPLIES[i]));
-      await sleep(1400); hideNotice(); openChat(REPLIES[i]);
+      safe(() => navigator.clipboard.writeText(answer));
+      await sleep(1400); hideNotice(); openChat(answer);
     }
     busy = false;
   }
